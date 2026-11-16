@@ -1648,6 +1648,8 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
           onSave={saveExpense}
           allowExact
           categoryOptions={expenseCategories.map(({ label }) => label)}
+          refinedExtras
+          showSharePreview={false}
           title={draft.editing ? "Edit expense" : "Add an expense"}
           submitLabel={draft.editing ? "Save changes" : "Add expense"}
           submitIcon={draft.editing ? "check" : "plus"}

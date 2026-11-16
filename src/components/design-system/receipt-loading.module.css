@@ -1,0 +1,348 @@
+.gallery {
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid var(--ds-line);
+  scroll-margin-top: 180px;
+}
+.intro,
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.intro {
+  margin-bottom: 24px;
+}
+.intro h3 {
+  margin: 8px 0;
+  font-size: 24px;
+  letter-spacing: -0.5px;
+}
+.intro p {
+  margin: 0;
+  color: var(--ds-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.eyebrow {
+  color: var(--ds-brand-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+.intro > button {
+  flex-shrink: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 20px;
+}
+.card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-card-radius);
+  background: var(--ds-surface);
+  scroll-margin-top: 180px;
+}
+.card[data-selected="true"] {
+  border-color: var(--ds-brand-ink);
+}
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.caption > span {
+  color: var(--ds-brand-ink);
+  font-size: 11px;
+}
+.caption h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.photo {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 45% 20%, #705884, #302439);
+}
+.photo > img {
+  object-fit: contain;
+}
+.photoEffect {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.photoEffect[data-loading-effect="scan-frame"] {
+  opacity: 1;
+  transition: opacity var(--receipt-loading-finish, 320ms) ease-out;
+}
+.photoEffect[data-loading-effect="scan-frame"][data-finishing="true"] {
+  opacity: 0;
+}
+.photoEffect[data-loading-effect="scan-frame"] .scanLine {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #e8dbff 15%,
+    #e8dbff 85%,
+    transparent
+  );
+  box-shadow:
+    0 0 8px 1px #d3b4ee66,
+    0 0 24px 6px #bb84ee50;
+  animation: polishedReadDown var(--receipt-loading-cycle, 3200ms) linear
+    infinite;
+}
+.photoEffect[data-loading-effect="scan-frame"] .frame {
+  color: #dfc8f7;
+  animation: polishedFrame var(--receipt-loading-cycle, 3200ms) ease-in-out
+    infinite;
+}
+.scanLine {
+  position: absolute;
+  top: 4%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: #e8dbff;
+  box-shadow: 0 0 18px 5px #bb84ee70;
+  animation: readDown 2.6s linear infinite;
+}
+.shimmer {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -100%;
+  width: 100%;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    #e8dbff50 50%,
+    transparent 80%
+  );
+  animation: readShimmer 3s ease-in-out infinite;
+}
+.frame {
+  position: absolute;
+  inset: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+  color: #e6cfff;
+  animation: breatheFrame 2.4s ease-in-out infinite;
+}
+.status {
+  display: grid;
+  gap: 8px;
+  padding-top: 22px;
+  color: var(--ds-brand-ink);
+  text-align: center;
+  transition: opacity var(--receipt-loading-finish, 160ms) ease-out;
+}
+.status[data-finishing="true"] {
+  opacity: 0;
+}
+.statusLine {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.status small {
+  color: var(--ds-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.orbit {
+  flex: 0 0 24px;
+  animation: orbit 1.2s linear infinite;
+}
+.dots {
+  display: flex;
+  flex: 0 0 26px;
+  gap: 4px;
+}
+.dots > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseDot 1.2s ease-in-out infinite;
+}
+.dots > span:nth-child(2) {
+  animation-delay: 150ms;
+}
+.dots > span:nth-child(3) {
+  animation-delay: 300ms;
+}
+.photoEffect[data-loading-effect][data-playing="false"] *,
+.status[data-playing="false"] * {
+  animation-play-state: paused;
+}
+.description {
+  flex: 1;
+  margin: 18px 0;
+  color: var(--ds-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.card > button {
+  width: 100%;
+  padding-inline: 10px;
+  font-size: 12px;
+}
+.card > button + button {
+  margin-top: 10px;
+}
+.footer {
+  margin-top: 20px;
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+@keyframes readDown {
+  0% {
+    top: 4%;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  82% {
+    top: 96%;
+    opacity: 1;
+  }
+  94%,
+  100% {
+    top: 96%;
+    opacity: 0;
+  }
+}
+@keyframes polishedReadDown {
+  0% {
+    top: 4%;
+    opacity: 0;
+  }
+  6% {
+    top: 4%;
+    opacity: 1;
+  }
+  78% {
+    top: 96%;
+    opacity: 1;
+  }
+  84%,
+  100% {
+    top: 96%;
+    opacity: 0;
+  }
+}
+@keyframes polishedFrame {
+  0%,
+  84%,
+  100% {
+    opacity: 0.3;
+  }
+  8% {
+    opacity: 0.8;
+  }
+  28% {
+    opacity: 0.5;
+  }
+  78% {
+    opacity: 0.3;
+  }
+}
+@keyframes readShimmer {
+  0%,
+  10% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    transform: translateX(200%);
+    opacity: 0;
+  }
+}
+@keyframes breatheFrame {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulseDot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 600px) {
+  .intro,
+  .footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status {
+    transition: none;
+  }
+  .photoEffect[data-loading-effect="scan-frame"] {
+    transition: none;
+  }
+  .photoEffect *,
+  .status * {
+    animation: none !important;
+  }
+  .scanLine,
+  .shimmer {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .photoEffect {
+    display: none;
+  }
+  .status * {
+    animation: none !important;
+  }
+  .card,
+  .card[data-selected="true"] {
+    border-color: CanvasText;
+  }
+  .card[data-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+}

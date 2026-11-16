@@ -16,7 +16,7 @@ export const sampleExpenses = [
     payer: "Sokha",
     share: 400,
     date: "29 OCT",
-    category: "Transport & taxis",
+    category: "Transport & rides",
   },
   {
     id: "coffee",

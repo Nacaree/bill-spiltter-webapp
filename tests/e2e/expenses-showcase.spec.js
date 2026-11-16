@@ -820,16 +820,18 @@ test("transport icons follow the expense name in previews, cards and edits", asy
     .getByLabel("Description", { exact: true })
     .fill("Tuk-tuk groceries");
   await edit.getByRole("combobox", { name: "Category", exact: true }).click();
-  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Party supplies", exact: true })
+    .click();
   await expect(edit.locator("[data-detected-transport]")).toHaveCount(0);
   await edit.getByRole("button", { name: "Save changes" }).click();
   drawer = page.getByRole("dialog", { name: "Tuk-tuk groceries", exact: true });
   await expect(
-    drawer.locator('[data-expense-icon="shopping-basket"]'),
+    drawer.locator('[data-expense-icon="shopping-bag"]'),
   ).toBeVisible();
 });
 
-test("all fifteen expense categories animate and preview in Atelier", async ({
+test("all eight expense categories animate and preview in Atelier", async ({
   page,
 }) => {
   const errors = [];
@@ -842,7 +844,7 @@ test("all fifteen expense categories animate and preview in Atelier", async ({
     name: "Animated expense categories",
   });
   const options = categories.locator("[data-expense-category]");
-  await expect(options).toHaveCount(15);
+  await expect(options).toHaveCount(8);
   const names = new Set();
   for (const option of await options.all()) {
     await option.scrollIntoViewIfNeeded();
@@ -893,18 +895,21 @@ test("all fifteen expense categories animate and preview in Atelier", async ({
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
   }
-  expect(names.size).toBe(15);
-  const utilities = categories.getByRole("button", {
-    name: "Utilities",
+  expect(names.size).toBe(8);
+  const supplies = categories.getByRole("button", {
+    name: "Party supplies",
     exact: true,
   });
-  await utilities.click();
+  await supplies.click();
   await categories
     .getByRole("button", { name: "Preview category in Atelier" })
     .click();
   const atelier = page.locator('[data-expenses-preview="atelier"]');
   await expect(
-    atelier.getByRole("listitem").first().locator('[data-expense-icon="plug"]'),
+    atelier
+      .getByRole("listitem")
+      .first()
+      .locator('[data-expense-icon="shopping-bag"]'),
   ).toBeVisible();
   await expect(atelier).toContainText("$102.00");
   await expect(atelier.getByRole("listitem")).toHaveCount(3);
@@ -1269,8 +1274,10 @@ test("Atelier drawer edits in place, preserves the list and shows the receipt", 
   await edit.getByRole("combobox", { name: "Paid by" }).click();
   await page.getByRole("option", { name: "Sokha", exact: true }).click();
   await edit.getByRole("combobox", { name: "Category", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveCount(15);
-  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(8);
+  await page
+    .getByRole("option", { name: "Party supplies", exact: true })
+    .click();
   await edit.getByRole("checkbox", { name: "Mali", exact: true }).uncheck();
   await edit
     .getByLabel("Notes", { exact: false })
@@ -1281,7 +1288,7 @@ test("Atelier drawer edits in place, preserves the list and shows the receipt", 
   await expect(drawer).toContainText("$90.00");
   await expect(drawer).toContainText("$45.00");
   await expect(drawer).toContainText("Split between 2 people");
-  await expect(drawer).toContainText("Groceries");
+  await expect(drawer).toContainText("Party supplies");
   await expect(drawer).toContainText("Shared after the team meeting.");
   await drawer.getByRole("button", { name: "Done", exact: true }).click();
   await expect(drawer).toBeHidden();

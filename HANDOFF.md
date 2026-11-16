@@ -8,6 +8,116 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Receipt scanning motion comparisons — Nov 16
+
+Checkpoint is on `main`; use `git log -1` for its saved commit. The receipt flow
+is designed as a full page with Scanning and Review states, entered from the
+Add expense drawer and returning to the bill after confirmation. The user
+confirmed this context after approving the transition. This implementation is
+still a design-system sample; real receipt-action integration remains future work.
+
+The user prefers direction 3, Ready for a close-up, and requested visible loading
+alternatives in the design system. `/design-system#receipt-loading` now compares
+One-way scan, Soft shimmer, Breathing frame, Circular loader and Pulsing dots,
+plus option 6, Scan + breathing frame. The user selected combining 1 + 3: this
+is now design 3's default; the original five options remain for comparison.
+Option 6 uses a bright 1px lavender core with a wider soft glow, coordinated
+corners on a shared 3.2s cycle with about 0.5s rest, and restored pulsing dots.
+Its premium finish lasts 480ms: scan decorations, dots, backdrop and old heading
+fade for 160ms; the photo then moves uniformly into the Original receipt
+thumbnail over 320ms. The heading cross-fades and the review body/footer reveal
+together with a 6px rise. The phone height grows smoothly. Image proportions
+are preserved with contain sizing at both ends. Tokens are in receiptLoadingTiming.
+The bright thin line, one-way motion and corner rhythm remain. Reduced motion
+switches directly to review. Temporary photo/height/reveal animations clean up
+on completion, cancellation, replay, resize, scrolling, hidden-page or unmount.
+Focus reaches the review heading after settling without interrupting form input.
+Preview in design 3 keeps looping; Preview scan to review starts a fresh example
+and demonstrates the finish after 4.8s. Manual Review uses the same transition. Cancel,
+changing stages/replaying and unmounting cancel pending completion timers.
+Direct link: `/design-system#receipt-loading-scan-frame`.
+The Reading your receipt pill over the photo is removed during Scanning; the
+loading status below the photo remains. Upload guidance is unchanged.
+Shared-photo checks pass in Chromium/WebKit at 320/393/1280px: intermediate
+photo geometry and preserved ratio, title/form fades, final thumbnail visibility,
+review focus/total, axe, original photo disclosure, editing, automatic finish,
+cancel during exit and immediate reduced-motion review. Screenshots reviewed.
+Additional checks cover cancelling in flight, resize/hidden-page cleanup,
+preserving input focus, and early receipt viewing/confirmation. Flying photo,
+thumbnail visibility and temporary phone height all clean up correctly in both
+engines. Lint/format/diff, 420 offline tests and the webpack build pass; eight
+hosted/provider checks remain skipped.
+Each uses the same existing sample photo and has Preview in design 3. That opens
+the camera concept at Scanning and keeps it there for comparison, preserving a
+selected local photo. Compare original motion restores the previous beam/bar.
+The gallery and full preview share their effects/status components. Pass/shimmer/
+frame and the combination pair with dots; orbit/dots keep the photo still.
+Pause/Play is shared, new effects pause
+offscreen/hidden/behind dialogs and respect reduced motion/forced colors.
+The jump navigation includes Scanning motion. Review, local sample confirmation
+and the original three directions remain. No Screen 2/live action, provider call,
+upload, dependency or schema change. The jump navigation wraps on desktop so
+labels stay intact with the extra link.
+
+Validation: 420 offline tests pass, eight hosted/provider checks skipped. Local
+Chromium/WebKit checks cover all five moving effects, full design-3 swaps,
+original comparison, pause/resume, offscreen pauses, reduced motion, gallery axe
+at 320/393/1280px and sample review/edit/confirmation. Navigation fits at
+320/393/768/1280px; keyboard preview, simulated hidden-page events, dialog-lock
+pausing and Chromium forced colors pass. Phone/desktop screenshots reviewed.
+Lint, full formatting, diff checks and the webpack build pass; source-map
+uploads were disabled. No hosted/provider test, migration, manual deployment or
+hosted verification ran for this UI checkpoint. Publishing through Git can
+trigger the existing Vercel automation; deployed release status is not verified
+by these local checks. The operational evidence below retains its original dates.
+
+## Screen 2 expense-form refinement — Nov 16
+
+Shared FormDialog headers now use the people drawer's white surface fade when
+the form body is scrolled more than 1px. The 28px fade runs from the header's
+surface color to transparent, reversing the people-list feather's direction;
+both use 160ms ease. It clears at the top, on reopening and when resized to fit.
+Header/footer geometry stays fixed. The earlier lavender-gray treatment and
+1px box-shadow source are replaced; no separate bright seam remains.
+Reduced motion removes the fade; forced colors uses a thin system-color edge.
+Passive scroll listeners and the resize observer clean up on close. Chromium
+and WebKit checks pass at 320/393/1280px, including scrolling, reopening, resize
+and motion preferences; phone screenshots were reviewed. Three existing header
+alignment/focus cases pass in Chromium/WebKit/iPhone. Lint, formatting, diff
+checks and the webpack production build pass; source-map uploads disabled.
+
+Confirmed category list, in order: Drinks & bars, Meals & restaurants, Coffee &
+snacks, Clubs & events, Transport & rides, Accommodation, Party supplies, Other.
+Screen 2 add/edit and the shared studio forms/gallery use this one list. Existing
+icons are reused; transport name matching stays. Previous labels resolve to their
+current group, while retired unrelated categories display Other. Saved records
+and the main app backend are unchanged; no migration is required.
+
+Category follow-up validation: 420 offline tests pass, eight hosted/provider
+checks skipped. Fifteen affected browser scenarios are verified across Chromium,
+WebKit and iPhone emulation; three search cases passed reruns after replacing an
+obsolete Gifts expectation with Party supplies. Both desktop engines also verify
+the exact eight labels/order and every menu selection. Dropdown screenshots were
+reviewed. Lint, full formatting, diff checks and the webpack build pass.
+
+Screen 2's Add an expense drawer opts into a refined Category & notes disclosure:
+22px rounded lavender row, 14px label, 12px category/note summary, right-aligned
+chevron pointing right when closed/down when open, and inset keyboard focus.
+Radix Collapsible opens over 240ms and
+closes over 200ms; reduced motion is immediate and closing fields become inert.
+Category/notes survive collapse and drawer dismissal. The studio's disclosure
+retains its existing presentation. The user then removed the Everyone’s share
+preview from Screen 2's expense drawer, including populated previews. Split
+controls, calculation and validation remain; the studio still has its preview.
+No new dependency, hosted write or migration.
+
+Local Chromium/WebKit checks pass at 320/393/1280px for keyboard access, category
+selection, notes, draft retention, saving, axe and reflow. Both engines also pass
+motion, reduced-motion and rounded-focus checks; Chromium forced colors passes.
+Phone closed/open screenshots were reviewed. Lint, formatting, diff checks and
+the webpack production build pass; source-map uploads were disabled locally.
+Earlier offline/hosted evidence remains dated below.
+
 ## Screen 2 Atelier integration — Nov 8
 
 Nov 11 picture follow-up: **No expenses found** uses the user's selected option A,

@@ -115,7 +115,10 @@ The [form previews](http://localhost:3000/design-system#forms) and Screen 2 shar
 the complete expense form. It opens as a bottom drawer on phones
 and a centered panel on desktop, with a scrollable body and visible action footer.
 Expense entry supports the person picker, calendar, equal/exact shares, category
-and notes. Close, Escape and backdrop dismissal retain the current local draft;
+and notes. A white surface fade matching the people drawer separates the fixed
+form header while its body is scrolled, clearing at the top; reduced motion
+switches it immediately.
+Close, Escape and backdrop dismissal retain the current local draft;
 expense and person forms have one primary footer action. Confirmation keeps Cancel.
 Screen 2's entry chooser and menus share the same panel, including its 240ms
 entrance and 140ms exit. In the people drawer, **Add person** transforms into an
@@ -171,6 +174,26 @@ picker; Enter manually opens the existing expense form with retained drafts.
 Screen 2 has no animation toggle; the loop runs automatically while visible and
 respects reduced motion. Closing stops it through the drawer exit.
 
+The [receipt scanning gallery](http://localhost:3000/design-system#receipt-scanning)
+retains three page directions. For design 3, **Ready for a close-up**, the
+[Scanning motion comparison](http://localhost:3000/design-system#receipt-loading)
+shows **One-way scan**, **Soft shimmer**, **Breathing frame**, **Circular loader**
+and **Pulsing dots** on the same sample photo. Option **6, Scan + breathing
+frame**, is design 3's default: bright thin lavender light, coordinated corners,
+a short pause, pulsing dots and a shared-photo transition into review.
+[Open the refined combination](http://localhost:3000/design-system#receipt-loading-scan-frame).
+**Preview in design 3** loops the selected style in the full camera layout.
+**Preview scan to review** fades the scan decorations, moves the same photo into
+the Original receipt thumbnail and reveals the heading, form and action over
+480ms. Reduced motion switches directly to review. **Compare original motion**
+restores the earlier beam/bar, and shared
+Pause/Play controls motion.
+New effects pause offscreen, in hidden tabs and behind dialogs; reduced motion
+keeps the previews still. These are local design comparisons with sample items.
+The intended flow is Bill → Add expense drawer → full receipt page, with
+Scanning and Review states → Bill after confirmation. The polished scanning
+design is not yet connected to live receipt actions.
+
 The [Expenses page gallery](http://localhost:3000/design-system#expenses-page)
 compares **Daily ledger**, **Spending snapshot** and **Receipt journal**, plus
 the [premium directions](http://localhost:3000/design-system#expenses-premium):
@@ -187,19 +210,19 @@ icons and date/source footers. Its original receipt cards have no outer border.
 One masked paper surface forms the rounded top and irregular torn bottom;
 the shadow follows that silhouette, and the dashed footer divider remains.
 The [animated expense categories](http://localhost:3000/design-system#expense-categories)
-include all 15 choices: meals, coffee, groceries, transport, fuel, drinks,
-accommodation, shopping, activities, flights, household bills, utilities,
-health, gifts and other. Tap a category to replay its icon, then use **Preview
+include the eight confirmed choices: **Drinks & bars**, **Meals & restaurants**,
+**Coffee & snacks**, **Clubs & events**, **Transport & rides**, **Accommodation**,
+**Party supplies** and **Other**, in that order. Tap a category to replay its icon, then use **Preview
 category in Atelier** to apply it to the first sample expense without changing
 amounts. Dinner uses utensils, coffee uses a cup and transport uses a car.
 Icons use the Animate UI runtime, with native presets where available and local
 Motion presets for the additional Lucide shapes. Each plays once on view entry,
 card hover, focus and press; offscreen, hidden-page, open-dialog, reduced-motion
 and forced-color states stop playback. Screen 2’s local add/edit forms offer
-the same 15 categories.
+the same eight categories.
 
 The [transport icon preview](http://localhost:3000/design-system#expense-transport-icons)
-adds animated car, tuk-tuk and motorbike variants within **Transport & taxis**.
+adds animated car, tuk-tuk and motorbike variants within **Transport & rides**.
 The expense name chooses the vehicle: tuk-tuk/tuktuk/rickshaw, or
 motorbike/motorcycle/motobike/moto/motodop/scooter/GrabBike/bike taxi. Other
 names keep the car. Matching ignores case, punctuation and common hyphen/space
@@ -233,7 +256,7 @@ expense** buttons, with no Done button, ellipsis menu or top separator. Remove
 uses a quiet red outline and opens a compact confirmation modal over the still
 visible details. Keep expense receives initial focus; Keep or Escape returns to
 the details. Confirming closes both layers and updates the local list, totals and
-personal share. Edit uses the same drawer with all 15 categories, equal-split
+personal share. Edit uses the same drawer with all eight categories, equal-split
 choices, notes, validation, Save and Cancel. The original preview's list filters
 and return focus are preserved. Reset restores the samples.
 
@@ -361,7 +384,7 @@ current owner/settler. Search includes expense name, payer and category, while
 totals always use the complete ledger. Dates and period labels follow the data.
 
 Cards on Overview and Expenses open the shared **Paper Atelier** drawer above
-that tab. Editing supports all 15 categories, actual participants and equal/exact
+that tab. Editing supports all eight categories, actual participants and equal/exact
 shares; Save preserves receipt metadata and updates balances/activity, while
 Cancel discards edits. Original-receipt viewing remains illustrative in this
 prototype, using the approved zoom/Fit viewer. Removal uses the compact modal.

@@ -109,9 +109,9 @@ test("expense forms keep drafts, focus and picker selections without changing th
   await expect(calendar).toHaveCount(0);
   await expect(date).toBeFocused();
   await expect(date).toContainText("30 Oct 2026");
-  const shares = form.getByRole("region", { name: "Share preview" });
-  await expect(shares).toContainText("$3.34");
-  await expect(shares.getByText("$3.33", { exact: true })).toHaveCount(2);
+  await expect(form.getByRole("region", { name: "Share preview" })).toHaveCount(
+    0,
+  );
   await page.keyboard.press("Escape");
   await expect(form).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -166,7 +166,7 @@ test("exact splits validate totals and preserve details through editing", async 
   await form.getByText("Category & notes", { exact: true }).click();
   await form.getByRole("combobox", { name: "Category", exact: true }).click();
   await page
-    .getByRole("option", { name: "Transport & taxis", exact: true })
+    .getByRole("option", { name: "Transport & rides", exact: true })
     .click();
   await form.getByLabel("Notes", { exact: true }).fill("Keep these details");
   await form.getByRole("button", { name: "Add expense", exact: true }).click();

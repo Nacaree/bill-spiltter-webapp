@@ -37,7 +37,12 @@ their default animation definitions and a shared interaction wrapper.
   with rounded 2px strokes and local 700ms ride motion through the Animate UI
   runtime. They are not downloaded Lucide or official Animate UI geometries.
   Transport descriptions choose between these drawings and the existing Car;
-  the 15 category choices stay the same.
+  category choices are unchanged by name matching.
+- **Confirmed categories (November 16, 2026):** the picker now has eight choices.
+  Drinks & bars uses Wine, Meals & restaurants Utensils, Coffee & snacks Coffee,
+  Clubs & events Ticket, Transport & rides Car/TukTuk/Motorbike, Accommodation
+  BedDouble, Party supplies ShoppingBag, and Other Tag. Existing artwork, motion
+  and licenses are reused; the earlier expanded sources remain preserved.
 - **Empty-state icons:** file-text and clock-3 were fetched from the official
   Animate UI registry on November 1, 2026. They use the same license and
   TypeScript-only adaptation. The receipt vignette and empty activity line

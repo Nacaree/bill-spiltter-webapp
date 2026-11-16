@@ -1,0 +1,11 @@
+.photo {
+  position: fixed;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: top left;
+  will-change: transform;
+}
+.image {
+  object-fit: contain;
+}

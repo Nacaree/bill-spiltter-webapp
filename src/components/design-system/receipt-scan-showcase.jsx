@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
@@ -12,6 +14,17 @@ import { DesignButton } from "./primitives";
 import { ReceiptArt } from "./receipt-art";
 import { Check } from "./icons/animate-ui/check";
 import { Upload } from "./icons/animate-ui/upload";
+import {
+  ReceiptLoadingGallery,
+  ReceiptLoadingPhotoEffect,
+  ReceiptLoadingStatus,
+} from "./receipt-loading";
+import { receiptLoadingTiming } from "./motion-tokens";
+import { useDesignReducedMotion } from "./use-design-reduced-motion";
+import {
+  captureReceiptPhoto,
+  ReceiptReviewTransition,
+} from "./receipt-review-transition";
 import { formatMoney, parseMoneyToMinor } from "@/lib/money";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-scan-showcase.module.css";
@@ -105,7 +118,7 @@ function PaperReceipt({ playing, scanning }) {
   );
 }
 
-function ScanConcept({ direction, playing }) {
+function ScanConcept({ direction, playing, previewRef }) {
   const id = useId();
   const [stage, setStage] = useState("Upload");
   const [autoAdvance, setAutoAdvance] = useState(false);
@@ -115,10 +128,78 @@ function ScanConcept({ direction, playing }) {
   const [items, setItems] = useState(sampleItems);
   const [error, setError] = useState("");
   const [added, setAdded] = useState(false);
+  const [loadingMotion, setLoadingMotion] = useState(
+    direction.id === "camera" ? "scan-frame" : "original",
+  );
+  const [finishing, setFinishing] = useState(false);
+  const [scanRun, setScanRun] = useState(0);
+  const [reviewTransition, setReviewTransition] = useState(null);
+  const phone = useRef(null);
+  const scanPhoto = useRef(null);
+  const reviewThumbnail = useRef(null);
+  const reviewForm = useRef(null);
+  const finishTimer = useRef(null);
+  const reducedMotion = useDesignReducedMotion();
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
   const heading = useRef(null);
   const focusNext = useRef(false);
+
+  useImperativeHandle(previewRef, () => ({
+    showLoading(motion, autoFinish = false) {
+      setLoadingMotion(motion);
+      setScanRun((run) => run + 1);
+      if (!photo || photoFailed) {
+        setPhoto({ src: receiptPhotoExample, example: true });
+        setFilename("Example receipt photo");
+        setPhotoFailed(false);
+      }
+      changeStage("Scanning");
+      setAutoAdvance(autoFinish);
+      requestAnimationFrame(() => {
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({
+          block: "center",
+          behavior: "instant",
+        });
+      });
+    },
+  }));
+
+  const finishReview = useCallback(
+    (focus = true) => {
+      clearTimeout(finishTimer.current);
+      setAutoAdvance(false);
+      function reveal() {
+        finishTimer.current = null;
+        const source =
+          direction.id === "camera" &&
+          loadingMotion === "scan-frame" &&
+          !photoFailed &&
+          reducedMotion === false
+            ? captureReceiptPhoto(scanPhoto.current, phone.current)
+            : null;
+        setReviewTransition(source);
+        setFinishing(false);
+        focusNext.current = focus;
+        setStage("Review");
+      }
+      if (loadingMotion !== "scan-frame" || reducedMotion !== false) {
+        reveal();
+        return;
+      }
+      setFinishing(true);
+      finishTimer.current = setTimeout(reveal, receiptLoadingTiming.finish);
+    },
+    [loadingMotion, reducedMotion, direction.id, photoFailed],
+  );
+
+  const completeReviewTransition = useCallback(
+    () => setReviewTransition(null),
+    [],
+  );
+
+  useEffect(() => () => clearTimeout(finishTimer.current), []);
 
   useEffect(() => {
     const source = photo?.src;
@@ -130,22 +211,42 @@ function ScanConcept({ direction, playing }) {
 
   useEffect(() => {
     if (!autoAdvance || stage !== "Scanning") return;
-    const timer = setTimeout(() => {
-      focusNext.current = true;
-      setStage("Review");
-      setAutoAdvance(false);
-    }, 2400);
+    const timer = setTimeout(
+      () => finishReview(),
+      loadingMotion === "scan-frame" ? receiptLoadingTiming.exampleRead : 2400,
+    );
     return () => clearTimeout(timer);
-  }, [autoAdvance, stage]);
+  }, [autoAdvance, stage, loadingMotion, finishReview, scanRun]);
 
   useEffect(() => {
-    if (focusNext.current) {
-      heading.current?.focus({ preventScroll: true });
+    if (focusNext.current && !reviewTransition) {
+      if (
+        !reviewForm.current?.contains(document.activeElement) &&
+        !document.body.hasAttribute("data-scroll-locked")
+      )
+        heading.current?.focus({ preventScroll: true });
       focusNext.current = false;
     }
-  }, [stage, added]);
+  }, [stage, added, reviewTransition]);
 
   function changeStage(next, focus = false) {
+    clearTimeout(finishTimer.current);
+    setReviewTransition(null);
+    if (next === "Review" && stage === "Scanning") {
+      finishReview(true);
+      return;
+    }
+    setFinishing(false);
+    if (
+      next === "Scanning" &&
+      direction.id === "camera" &&
+      loadingMotion !== "original" &&
+      (!photo || photoFailed)
+    ) {
+      setPhoto({ src: receiptPhotoExample, example: true });
+      setFilename("Example receipt photo");
+      setPhotoFailed(false);
+    }
     focusNext.current = focus;
     setAutoAdvance(false);
     setError("");
@@ -154,6 +255,10 @@ function ScanConcept({ direction, playing }) {
   }
 
   function scanExample() {
+    clearTimeout(finishTimer.current);
+    setReviewTransition(null);
+    setFinishing(false);
+    setScanRun((run) => run + 1);
     focusNext.current = true;
     setError("");
     setAdded(false);
@@ -247,7 +352,11 @@ function ScanConcept({ direction, playing }) {
           : "Bring the receipt. We’ll help with everyone’s share.";
   const textFirst = direction.id === "camera" && !added;
   const headingContent = (
-    <div className={styles.heading}>
+    <div
+      className={styles.heading}
+      data-review-exit={finishing || undefined}
+      data-review-heading={stage === "Review" || undefined}
+    >
       <span className={styles.eyebrow}>
         {added
           ? "RECEIPT ADDED"
@@ -265,7 +374,11 @@ function ScanConcept({ direction, playing }) {
   );
 
   return (
-    <figure className={styles.option} data-scan-concept={direction.id}>
+    <figure
+      className={styles.option}
+      data-scan-concept={direction.id}
+      data-scan-finishing={finishing}
+    >
       <figcaption className={styles.caption}>
         <span className={styles.optionNumber}>
           0{directions.indexOf(direction) + 1}
@@ -283,6 +396,9 @@ function ScanConcept({ direction, playing }) {
             key={item}
             type="button"
             aria-pressed={stage === item && !added}
+            disabled={
+              (finishing || Boolean(reviewTransition)) && item === "Review"
+            }
             onClick={() => changeStage(item)}
           >
             {item}
@@ -290,7 +406,10 @@ function ScanConcept({ direction, playing }) {
         ))}
       </div>
       <section
+        ref={phone}
         className={`${styles.phone} ${styles[direction.id]}`}
+        data-review-transition={Boolean(reviewTransition)}
+        style={{ "--receipt-review-exit": `${receiptLoadingTiming.finish}ms` }}
         aria-label={`${direction.name} interactive preview`}
       >
         <header className={styles.pageHeader}>
@@ -331,20 +450,27 @@ function ScanConcept({ direction, playing }) {
         <div className={styles.pageContent}>
           {textFirst && headingContent}
           {stage !== "Review" && !added && (
-            <div className={styles.receiptScene} data-photo={Boolean(photo)}>
+            <div
+              className={styles.receiptScene}
+              data-photo={Boolean(photo)}
+              data-review-exit={finishing || undefined}
+              data-loading-motion={
+                stage === "Scanning" ? loadingMotion : undefined
+              }
+            >
               {direction.id === "camera" && (
                 <>
                   <span className={styles.frameCorner} />
                   <span className={styles.frameCorner} />
                   <span className={styles.frameCorner} />
                   <span className={styles.frameCorner} />
-                  <span className={styles.frameLabel}>
-                    {stage === "Scanning"
-                      ? "READING YOUR RECEIPT"
-                      : photo
+                  {stage !== "Scanning" && (
+                    <span className={styles.frameLabel}>
+                      {photo
                         ? "YOUR RECEIPT · FULL PHOTO"
                         : "KEEP ALL FOUR CORNERS IN VIEW"}
-                  </span>
+                    </span>
+                  )}
                 </>
               )}
               {photo ? (
@@ -359,6 +485,7 @@ function ScanConcept({ direction, playing }) {
                     ) : (
                       <>
                         <Image
+                          ref={scanPhoto}
                           src={photo.src}
                           alt={
                             photo.example
@@ -371,13 +498,23 @@ function ScanConcept({ direction, playing }) {
                           className={styles.photoImage}
                           onError={() => setPhotoFailed(true)}
                         />
-                        {stage === "Scanning" && (
-                          <span
-                            className={styles.photoSweep}
-                            data-playing={playing}
-                            aria-hidden="true"
-                          />
-                        )}
+                        {stage === "Scanning" &&
+                          loadingMotion === "original" && (
+                            <span
+                              className={styles.photoSweep}
+                              data-playing={playing}
+                              aria-hidden="true"
+                            />
+                          )}
+                        {stage === "Scanning" &&
+                          loadingMotion !== "original" && (
+                            <ReceiptLoadingPhotoEffect
+                              key={scanRun}
+                              motion={loadingMotion}
+                              playing={playing}
+                              finishing={finishing}
+                            />
+                          )}
                       </>
                     )}
                   </div>
@@ -411,10 +548,13 @@ function ScanConcept({ direction, playing }) {
             </div>
           ) : stage === "Review" ? (
             <form
+              ref={reviewForm}
               id={`${id}-review`}
               className={styles.review}
               onSubmit={(event) => {
                 event.preventDefault();
+                setReviewTransition(null);
+                focusNext.current = false;
                 if (!valid) {
                   setError("Give each item a name and a valid amount.");
                   return;
@@ -424,17 +564,27 @@ function ScanConcept({ direction, playing }) {
               }}
             >
               {photo && !photoFailed && (
-                <details className={styles.originalReceipt}>
+                <details
+                  className={styles.originalReceipt}
+                  data-receipt-card
+                  onToggle={() => {
+                    focusNext.current = false;
+                    setReviewTransition(null);
+                  }}
+                >
                   <summary>
-                    <Image
-                      src={photo.src}
-                      alt=""
-                      width={32}
-                      height={42}
-                      unoptimized
-                      className={styles.photoThumbnail}
-                    />
-                    <span>
+                    <span className={styles.photoThumbnailFrame}>
+                      <Image
+                        ref={reviewThumbnail}
+                        src={photo.src}
+                        alt=""
+                        width={32}
+                        height={42}
+                        unoptimized
+                        className={styles.photoThumbnail}
+                      />
+                    </span>
+                    <span data-receipt-caption>
                       Original receipt<small>{filename}</small>
                     </span>
                     <span className={styles.viewPhoto}>View photo</span>
@@ -451,68 +601,78 @@ function ScanConcept({ direction, playing }) {
                   </div>
                 </details>
               )}
-              {photo && !photo.example && (
-                <p className={styles.exampleNotice}>
-                  This design preview uses example items.
-                </p>
-              )}
-              <div className={styles.reviewMerchant}>
-                <span className={styles.merchantIcon}>
-                  <ScanIcon name="scan" />
-                </span>
-                <span>
-                  <strong>Malis Phnom Penh</strong>
-                  <small>Paid by Nary · USD</small>
-                </span>
-              </div>
-              {items.map((item, index) => (
-                <div className={styles.reviewItem} key={item.id}>
-                  <label className={styles.itemName}>
-                    <span className={styles.srOnly}>Item {index + 1} name</span>
-                    <input
-                      value={item.name}
-                      required
-                      onChange={(event) =>
-                        updateItem(item.id, "name", event.target.value)
-                      }
-                    />
-                  </label>
-                  <label className={styles.itemAmount}>
-                    <span className={styles.srOnly}>
-                      Item {index + 1} amount in USD
-                    </span>
-                    <span aria-hidden="true">$</span>
-                    <input
-                      value={item.amount}
-                      inputMode="decimal"
-                      required
-                      onChange={(event) =>
-                        updateItem(item.id, "amount", event.target.value)
-                      }
-                    />
-                  </label>
-                  <label className={styles.splitChoice}>
-                    <span>Split with</span>
-                    <select
-                      aria-label={`Split item ${index + 1} with`}
-                      value={item.people}
-                      onChange={(event) =>
-                        updateItem(item.id, "people", event.target.value)
-                      }
-                    >
-                      <option>Everyone</option>
-                      <option>Nary & Sokha</option>
-                      <option>Nary & Mali</option>
-                      <option>Nary</option>
-                    </select>
-                  </label>
+              <div data-review-reveal>
+                {photo && !photo.example && (
+                  <p className={styles.exampleNotice}>
+                    This design preview uses example items.
+                  </p>
+                )}
+                <div className={styles.reviewMerchant}>
+                  <span className={styles.merchantIcon}>
+                    <ScanIcon name="scan" />
+                  </span>
+                  <span>
+                    <strong>Malis Phnom Penh</strong>
+                    <small>Paid by Nary · USD</small>
+                  </span>
                 </div>
-              ))}
-              <div className={styles.total}>
-                <span>Receipt total</span>
-                <strong>{valid ? money(total) : "—"}</strong>
+                {items.map((item, index) => (
+                  <div className={styles.reviewItem} key={item.id}>
+                    <label className={styles.itemName}>
+                      <span className={styles.srOnly}>
+                        Item {index + 1} name
+                      </span>
+                      <input
+                        value={item.name}
+                        required
+                        onChange={(event) =>
+                          updateItem(item.id, "name", event.target.value)
+                        }
+                      />
+                    </label>
+                    <label className={styles.itemAmount}>
+                      <span className={styles.srOnly}>
+                        Item {index + 1} amount in USD
+                      </span>
+                      <span aria-hidden="true">$</span>
+                      <input
+                        value={item.amount}
+                        inputMode="decimal"
+                        required
+                        onChange={(event) =>
+                          updateItem(item.id, "amount", event.target.value)
+                        }
+                      />
+                    </label>
+                    <label className={styles.splitChoice}>
+                      <span>Split with</span>
+                      <select
+                        aria-label={`Split item ${index + 1} with`}
+                        value={item.people}
+                        onChange={(event) =>
+                          updateItem(item.id, "people", event.target.value)
+                        }
+                      >
+                        <option>Everyone</option>
+                        <option>Nary & Sokha</option>
+                        <option>Nary & Mali</option>
+                        <option>Nary</option>
+                      </select>
+                    </label>
+                  </div>
+                ))}
+                <div className={styles.total}>
+                  <span>Receipt total</span>
+                  <strong>{valid ? money(total) : "—"}</strong>
+                </div>
               </div>
             </form>
+          ) : stage === "Scanning" && loadingMotion !== "original" ? (
+            <ReceiptLoadingStatus
+              motion={loadingMotion}
+              playing={playing}
+              finishing={finishing}
+            />
           ) : stage === "Scanning" ? (
             <div className={styles.scanProgress} role="status">
               <span className={styles.progressTrack} data-playing={playing}>
@@ -564,7 +724,10 @@ function ScanConcept({ direction, playing }) {
             </p>
           )}
         </div>
-        <footer className={styles.pageFooter}>
+        <footer
+          className={styles.pageFooter}
+          data-review-reveal={stage === "Review" || undefined}
+        >
           {added ? (
             <DesignButton
               variant="secondary"
@@ -664,6 +827,16 @@ function ScanConcept({ direction, playing }) {
           onChange={selectFile}
         />
       </section>
+      {reviewTransition && photo && (
+        <ReceiptReviewTransition
+          source={reviewTransition}
+          photo={photo}
+          targetRef={reviewThumbnail}
+          phoneRef={phone}
+          onComplete={completeReviewTransition}
+          reducedMotion={reducedMotion}
+        />
+      )}
       <div className={styles.optionFooter}>
         <p>{direction.note}</p>
         {direction.id === "camera" && (
@@ -685,6 +858,8 @@ function ScanConcept({ direction, playing }) {
 
 export function ReceiptScanShowcase() {
   const [playing, setPlaying] = useState(true);
+  const [loadingMotion, setLoadingMotion] = useState("scan-frame");
+  const cameraPreview = useRef(null);
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   return (
     <fieldset className={styles.showcase} disabled={!ready}>
@@ -716,9 +891,19 @@ export function ReceiptScanShowcase() {
             key={direction.id}
             direction={direction}
             playing={playing}
+            previewRef={direction.id === "camera" ? cameraPreview : undefined}
           />
         ))}
       </div>
+      <ReceiptLoadingGallery
+        playing={playing}
+        onPlayingChange={setPlaying}
+        selected={loadingMotion}
+        onPreview={(motion, autoFinish = false) => {
+          setLoadingMotion(motion);
+          cameraPreview.current?.showLoading(motion, autoFinish);
+        }}
+      />
       <p className={styles.previewNote}>
         Design explorations · confirming a receipt here only updates the
         preview.

@@ -273,6 +273,7 @@ export function DesignReference() {
           <a href="#forms">Drawers & forms</a>
           <a href="#add-to-bill">Add to bill</a>
           <a href="#receipt-scanning">Receipt scanning</a>
+          <a href="#receipt-loading">Scanning motion</a>
           <a href="#expenses-page">Expenses page</a>
           <a href="#expense-drawer">Expense drawers</a>
           <a href="#expense-search">Expense search</a>

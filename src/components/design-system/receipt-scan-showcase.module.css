@@ -100,6 +100,19 @@
 }
 .phone.camera {
   min-height: 0;
+  overflow-anchor: none;
+}
+.phone[data-review-transition="true"] [data-review-heading],
+.phone[data-review-transition="true"] [data-receipt-card] {
+  opacity: 0;
+}
+.phone[data-review-transition="true"] [data-review-reveal] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.camera .pageHeader,
+.camera .pageFooter {
+  flex-shrink: 0;
 }
 .pageHeader {
   display: flex;
@@ -430,7 +443,28 @@
   margin: 24px -10px 0;
   overflow: hidden;
   border-radius: 21px;
+  background: transparent;
+}
+.camera .receiptScene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   background: radial-gradient(ellipse at 45% 20%, #705884, #302439);
+  content: "";
+  transition: opacity var(--receipt-review-exit, 160ms) ease-out;
+}
+.camera .receiptScene[data-review-exit="true"]::before,
+.camera [data-review-exit="true"] .frameCorner,
+.camera .heading[data-review-exit="true"] {
+  opacity: 0;
+}
+.camera .heading,
+.camera .frameCorner {
+  transition: opacity var(--receipt-review-exit, 160ms) ease-out;
+}
+.camera .receiptScene[data-loading-motion="frame"] > .frameCorner,
+.camera .receiptScene[data-loading-motion="scan-frame"] > .frameCorner {
+  visibility: hidden;
 }
 .camera .paperArt {
   width: 162px;
@@ -460,6 +494,7 @@
 .camera .photoViewport {
   inset: 0;
   border-radius: 21px;
+  background: transparent;
 }
 .photoImage {
   object-fit: contain;
@@ -522,7 +557,7 @@
 .originalReceipt summary::-webkit-details-marker {
   display: none;
 }
-.originalReceipt summary > span:first-of-type {
+.originalReceipt summary > [data-receipt-caption] {
   flex: 1;
   min-width: 0;
 }
@@ -536,9 +571,19 @@
   white-space: nowrap;
 }
 .photoThumbnail {
+  display: block;
+  width: 32px;
+  height: 42px;
+  object-fit: contain;
+}
+.photoThumbnailFrame {
+  display: block;
+  width: 32px;
+  height: 42px;
   flex-shrink: 0;
   border-radius: 5px;
-  object-fit: cover;
+  overflow: hidden;
+  background: var(--ds-tint);
 }
 .viewPhoto {
   color: var(--ds-brand-ink);
@@ -910,6 +955,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .camera .heading,
+  .camera .frameCorner,
+  .camera .receiptScene::before {
+    transition: none;
+  }
   .progressTrack > span {
     width: 100%;
     animation: none;

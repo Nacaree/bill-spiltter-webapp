@@ -60,8 +60,10 @@ test("Atelier searches payer/category and filters by assigned shares without fil
   await form.getByRole("checkbox", { name: "Mali", exact: true }).uncheck();
   await form.getByText("Category & notes", { exact: true }).click();
   await form.getByRole("combobox", { name: "Category", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveCount(15);
-  await page.getByRole("option", { name: "Gifts", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(8);
+  await page
+    .getByRole("option", { name: "Party supplies", exact: true })
+    .click();
   await form.getByRole("button", { name: "Add expense", exact: true }).click();
   await page.getByRole("combobox", { name: "View as" }).selectOption("settler");
   await list
@@ -74,7 +76,7 @@ test("Atelier searches payer/category and filters by assigned shares without fil
   );
   await expect(list).toContainText("Your share $37.00");
   await list.getByRole("button", { name: "All", exact: true }).click();
-  await list.getByRole("searchbox").fill("gifts");
+  await list.getByRole("searchbox").fill("party supplies");
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await list.getByRole("button", { name: /Owner only/ }).click();
   const detail = dialog(page, "Owner only");
@@ -85,7 +87,7 @@ test("Atelier searches payer/category and filters by assigned shares without fil
     "(you)",
   );
   await closeDetails(page);
-  await expect(list.getByRole("searchbox")).toHaveValue("gifts");
+  await expect(list.getByRole("searchbox")).toHaveValue("party supplies");
   expect(backend).toEqual([]);
 });
 
@@ -218,7 +220,7 @@ test("new participants, exact shares and edited dates stay connected to Screen 2
   await form.getByText("Category & notes", { exact: true }).click();
   await form.getByRole("combobox", { name: "Category" }).click();
   await page
-    .getByRole("option", { name: "Transport & taxis", exact: true })
+    .getByRole("option", { name: "Transport & rides", exact: true })
     .click();
   await form.getByRole("button", { name: "Add expense", exact: true }).click();
   const card = ledger(page).getByRole("button", { name: /Scooter to dinner/ });

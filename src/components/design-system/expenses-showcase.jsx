@@ -156,7 +156,7 @@ function ExpenseConcept({
         share: receipt ? 800 : 300,
         payer: "Nary",
         date: "30 OCT",
-        category: receipt ? "Groceries" : "Coffee & snacks",
+        category: receipt ? "Party supplies" : "Coffee & snacks",
         receipt,
       },
       ...items,

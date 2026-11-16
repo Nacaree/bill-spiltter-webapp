@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { Collapsible } from "radix-ui";
 import { DatePicker } from "@/components/ui/date-picker";
 import { SelectControl } from "@/components/ui/select";
 import { formatMoney } from "@/lib/money";
@@ -11,6 +12,55 @@ import { FormDialog } from "./form-dialog";
 import styles from "./form-dialog.module.css";
 import system from "./system.module.css";
 
+function CategoryNotesSection({ refined, category, notes, children }) {
+  const [open, setOpen] = useState(false);
+  if (!refined) {
+    return (
+      <details className={styles.extras}>
+        <summary>Category & notes</summary>
+        {children}
+      </details>
+    );
+  }
+  return (
+    <Collapsible.Root
+      className={styles.extrasCard}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <Collapsible.Trigger className={styles.extrasTrigger}>
+        <span className={styles.extrasLabel}>
+          <span>Category & notes</span>
+          <span className={styles.extrasSummary}>
+            {category || "Other"} · {notes?.trim() ? "Note added" : "No notes"}
+          </span>
+        </span>
+        <svg
+          className={styles.extrasChevron}
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </Collapsible.Trigger>
+      <Collapsible.Content
+        className={styles.extrasContent}
+        inert={!open}
+        aria-hidden={!open}
+      >
+        <div className={styles.extrasFields}>{children}</div>
+      </Collapsible.Content>
+    </Collapsible.Root>
+  );
+}
+
 export function ExpenseFormDialog({
   value,
   onValueChange,
@@ -18,6 +68,8 @@ export function ExpenseFormDialog({
   onSave,
   allowExact = false,
   categoryOptions,
+  refinedExtras = false,
+  showSharePreview = true,
   submitLabel = "Save expense",
   ...props
 }) {
@@ -183,39 +235,44 @@ export function ExpenseFormDialog({
             error={errors.exact?.[personId]}
           />
         ))}
-      <div
-        className={styles.sharePreview}
-        role="region"
-        aria-label="Share preview"
-      >
-        <p>Everyone’s share</p>
-        {review.shares.length ? (
-          review.shares.map((share) => (
-            <div key={share.participantId}>
-              <span>
-                {people.find((person) => person.id === share.participantId)
-                  ?.name ??
-                  people.find((person) => person.id === share.participantId)
-                    ?.display_name}
-              </span>
-              <strong>{formatMoney(share.amountMinor, "USD")}</strong>
-            </div>
-          ))
-        ) : (
-          <span>Enter an amount and choose people to preview the split.</span>
-        )}
-        {value.method === "exact" &&
-          review.amountMinor !== null &&
-          Number.isSafeInteger(assigned) && (
-            <span>
-              Assigned {formatMoney(assigned, "USD")} of{" "}
-              {formatMoney(review.amountMinor, "USD")}
-            </span>
+      {showSharePreview && (
+        <div
+          className={styles.sharePreview}
+          role="region"
+          aria-label="Share preview"
+        >
+          <p>Everyone’s share</p>
+          {review.shares.length ? (
+            review.shares.map((share) => (
+              <div key={share.participantId}>
+                <span>
+                  {people.find((person) => person.id === share.participantId)
+                    ?.name ??
+                    people.find((person) => person.id === share.participantId)
+                      ?.display_name}
+                </span>
+                <strong>{formatMoney(share.amountMinor, "USD")}</strong>
+              </div>
+            ))
+          ) : (
+            <span>Enter an amount and choose people to preview the split.</span>
           )}
-      </div>
+          {value.method === "exact" &&
+            review.amountMinor !== null &&
+            Number.isSafeInteger(assigned) && (
+              <span>
+                Assigned {formatMoney(assigned, "USD")} of{" "}
+                {formatMoney(review.amountMinor, "USD")}
+              </span>
+            )}
+        </div>
+      )}
       {categoryOptions && (
-        <details className={styles.extras}>
-          <summary>Category & notes</summary>
+        <CategoryNotesSection
+          refined={refinedExtras}
+          category={value.category}
+          notes={value.notes}
+        >
           <div className={system.field}>
             <label htmlFor={`${id}-category`}>Category</label>
             {/* Keep long category menus on native scroll; appearing Radix scroll
@@ -242,7 +299,7 @@ export function ExpenseFormDialog({
               onChange={(event) => onValueChange({ notes: event.target.value })}
             />
           </div>
-        </details>
+        </CategoryNotesSection>
       )}
     </FormDialog>
   );

@@ -21,6 +21,7 @@ export function DialogPanel({
   onCloseAutoFocus,
   className = "",
   viewportAware = false,
+  headerScrollShadow = false,
   layoutKey,
 }) {
   const panelRef = useRef(null);
@@ -29,6 +30,27 @@ export function DialogPanel({
     panelRef.current = node;
     setMounted(Boolean(node));
   }, []);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!headerScrollShadow || !open || !panel) return;
+    const header = panel.querySelector("[data-panel-header]");
+    const body = panel.querySelector("[data-form-scroll]");
+    if (!body) return;
+    function update() {
+      const scrolled = String(body.scrollTop > 1);
+      if (header.dataset.scrolled !== scrolled)
+        header.dataset.scrolled = scrolled;
+    }
+    const resize = new ResizeObserver(update);
+    resize.observe(body);
+    body.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      resize.disconnect();
+      body.removeEventListener("scroll", update);
+    };
+  }, [open, mounted, headerScrollShadow]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -115,7 +137,7 @@ export function DialogPanel({
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content
-          ref={viewportAware ? attachPanel : undefined}
+          ref={viewportAware || headerScrollShadow ? attachPanel : undefined}
           className={`${styles.panel} ${className}`}
           data-kind={kind}
           data-viewport-aware={viewportAware || undefined}
@@ -147,7 +169,11 @@ export function DialogPanel({
               aria-hidden="true"
             />
           )}
-          <div className={styles.header} data-panel-header>
+          <div
+            className={styles.header}
+            data-panel-header
+            data-scroll-shadow={headerScrollShadow || undefined}
+          >
             <p className={styles.eyebrow}>{eyebrow}</p>
             <div className={styles.titleRow}>
               <Dialog.Title>{title}</Dialog.Title>
@@ -190,9 +216,13 @@ export function FormDialog({
   ...props
 }) {
   return (
-    <DialogPanel {...props} kind={kind}>
+    <DialogPanel {...props} kind={kind} headerScrollShadow>
       <form noValidate onSubmit={onSubmit} className={styles.form}>
-        {children && <div className={styles.body}>{children}</div>}
+        {children && (
+          <div className={styles.body} data-form-scroll>
+            {children}
+          </div>
+        )}
         <div className={styles.footer}>
           {footerNote && <p>{footerNote}</p>}
           <div className={styles.actions}>

@@ -27,6 +27,15 @@ export const receiptSpotlightTiming = {
   easing: "ease-in-out",
 };
 
+export const receiptLoadingTiming = {
+  cycle: 3200,
+  finish: 160,
+  photoTravel: 320,
+  reviewReveal: 240,
+  reviewDelay: 80,
+  exampleRead: 4800,
+};
+
 export const drawerChevronTiming = {
   duration: 420,
   distance: 3,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DesignButton, DesignSurface } from "./primitives";
 import { FormDialog } from "./form-dialog";
 import { ExpenseFormDialog, PersonFormDialog } from "./bill-form-dialogs";
+import { expenseCategories } from "./expense-categories";
 import styles from "./form-showcase.module.css";
 
 const people = [
@@ -111,7 +112,7 @@ function FormPreview({ format, onSaved }) {
     people: people.map((person) => person.id),
     method: "equal",
     exact: {},
-    category: "Food & drinks",
+    category: "Meals & restaurants",
     notes: "",
   });
   const [name, setName] = useState("");
@@ -138,7 +139,7 @@ function FormPreview({ format, onSaved }) {
         }
         people={people}
         allowExact
-        categoryOptions={["Food & drinks", "Transport", "Shopping", "Other"]}
+        categoryOptions={expenseCategories.map(({ label }) => label)}
         submitLabel="Save sample expense"
         onSave={() => {
           onSaved(

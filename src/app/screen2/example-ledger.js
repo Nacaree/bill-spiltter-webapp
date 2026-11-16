@@ -30,7 +30,7 @@ export const exampleExpenses = [
     description: "Tuk-tuk home",
     amount_minor: 1200,
     paid_by_participant_id: "sokha",
-    category: "Transport",
+    category: "Transport & rides",
     date: "2026-10-29",
     split_method: "equal",
     shares: splitEqually(1200, ["nary", "sokha", "mali"]),

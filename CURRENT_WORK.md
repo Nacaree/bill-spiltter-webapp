@@ -5,10 +5,10 @@
 
 ## Task
 
-Screen 2 Expenses now shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio.
-Local ledger only; main-app create-bill and real bill actions stay unchanged. All 15 categories + named rides.
-Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal.
-Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.
+Current focus: `/design-system#receipt-loading-scan-frame` previews default option 6: bright 1px light, coordinated 3.2s scan/frame rhythm, restored dots and a 480ms shared-photo finish. Scanning/review are states of a full page entered from the Add expense drawer; this remains a local design preview awaiting real-action integration. Preview scan to review shows the transition; five comparisons remain.
+Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
+Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal. Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.
+Nov 16: Screen 2 Add expense has a rounded lavender Category & notes row, live category/note summary, rotating chevron, smooth expansion and inset keyboard focus. Everyone’s share preview is removed; splitting/validation remain. Shared form headers use the people drawer’s white surface fade while scrolled, clearing at the top/reopen.
 Empty Expenses heading: “No expenses yet.” It has one main Add expense action; the duplicate Add first expense link is removed. It uses the user’s receipt/arrow/dollar-coin reference. “No expenses found” uses the selected Tabler outline search/question icon in purple (Nov 11). Both retain the 7px/2.4s float; paused behind drawers/offscreen/hidden tabs and still for reduced motion.
 User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks.
 Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done.
@@ -44,6 +44,6 @@ Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done
 - User records manual/device outcomes before Stage 7 signoff; Phase 4 remains open.
 - Collect safe provider HTTP status/classification on recurrence; no proven fix.
 - Local UI only; no hosted writes/migrations. Deployment/cleanup not refreshed. Nov 11: receipt-camera studio preview fits content, with a 25px scene-to-button gap and shared DesignButton sizing/feedback; Chrome/WebKit phone/desktop checks pass.
-- Nov 8: 420 offline pass / eight hosted skipped; 147 distinct browser scenarios verified across runs with targeted rechecks (details in HANDOFF). Lint/format/diff/webpack build pass.
+- Nov 16: 420 offline pass / eight hosted skipped; targeted Chromium/WebKit scanning, shared-photo, interruption, form/category checks pass. Lint/format/diff/webpack build pass. Earlier browser evidence remains in HANDOFF.
 - Preview shares Production; no isolated backend. QR-orphan retry limit remains.
   Privacy/Help content stays off to-do list.
