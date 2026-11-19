@@ -10,12 +10,17 @@ import { Field } from "@/components/ui/field";
 
 const initialState = { errors: null };
 
-export function AddParticipantForm({ shareToken, onAdded }) {
+export function AddParticipantForm({
+  shareToken,
+  onAdded,
+  addParticipant = addParticipantAction,
+  hint = "They can claim this name when they open the private link.",
+}) {
   const router = useRouter();
   const id = useId();
   const [state, action, pending] = useActionState(
     async (previous, formData) => {
-      const result = await addParticipantAction(previous, formData);
+      const result = await addParticipant(previous, formData);
       if (result.success) {
         if (onAdded) onAdded(result.participant);
         else router.refresh();
@@ -41,7 +46,7 @@ export function AddParticipantForm({ shareToken, onAdded }) {
         maxLength={60}
         required
         error={state.errors?.participantName}
-        hint="They can claim this name when they open the private link."
+        hint={hint}
       />
       {state.errors?.form ? (
         <p role="alert" className="text-sm text-red-700">

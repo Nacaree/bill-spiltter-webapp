@@ -85,6 +85,8 @@
   pointer-events: none;
 }
 .photoEffect[data-loading-effect="scan-frame"] {
+  /* The SVG guides sit 4% inside a frame inset by 10px: 4% + 10px * 92%. */
+  --receipt-scan-inset: calc(4% + 9.2px);
   opacity: 1;
   transition: opacity var(--receipt-loading-finish, 320ms) ease-out;
 }
@@ -92,7 +94,10 @@
   opacity: 0;
 }
 .photoEffect[data-loading-effect="scan-frame"] .scanLine {
+  right: var(--receipt-scan-inset);
+  left: var(--receipt-scan-inset);
   height: 1px;
+  transform: translateY(-50%);
   background: linear-gradient(
     90deg,
     transparent,
@@ -234,20 +239,20 @@
 }
 @keyframes polishedReadDown {
   0% {
-    top: 4%;
+    top: var(--receipt-scan-inset);
     opacity: 0;
   }
   6% {
-    top: 4%;
+    top: var(--receipt-scan-inset);
     opacity: 1;
   }
   78% {
-    top: 96%;
+    top: calc(100% - var(--receipt-scan-inset));
     opacity: 1;
   }
   84%,
   100% {
-    top: 96%;
+    top: calc(100% - var(--receipt-scan-inset));
     opacity: 0;
   }
 }

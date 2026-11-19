@@ -5,7 +5,7 @@
 
 ## Task
 
-Current focus: `/design-system#receipt-loading-scan-frame` previews default option 6: bright 1px light, coordinated 3.2s scan/frame rhythm, restored dots and a 480ms shared-photo finish. Scanning/review are states of a full page entered from the Add expense drawer; this remains a local design preview awaiting real-action integration. Preview scan to review shows the transition; five comparisons remain.
+Current focus: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
 Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
 Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal. Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.
 Nov 16: Screen 2 Add expense has a rounded lavender Category & notes row, live category/note summary, rotating chevron, smooth expansion and inset keyboard focus. Everyone’s share preview is removed; splitting/validation remain. Shared form headers use the people drawer’s white surface fade while scrolled, clearing at the top/reopen.

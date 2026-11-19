@@ -3,13 +3,16 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import Image from "next/image";
+import { ReceiptReviewForm } from "@/components/receipt-review-form";
+import { parseAddParticipant } from "@/lib/bill-input";
+import { formatMoney, parseMoneyToMinor } from "@/lib/money";
+import { parseReceiptConfirmation } from "@/lib/receipt-input";
 import { DesignButton } from "./primitives";
 import { ReceiptArt } from "./receipt-art";
 import { Check } from "./icons/animate-ui/check";
@@ -25,7 +28,6 @@ import {
   captureReceiptPhoto,
   ReceiptReviewTransition,
 } from "./receipt-review-transition";
-import { formatMoney, parseMoneyToMinor } from "@/lib/money";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-scan-showcase.module.css";
 
@@ -51,14 +53,61 @@ const directions = [
 ];
 const stages = ["Upload", "Scanning", "Review"];
 const sampleItems = [
-  { id: "amok", name: "Fish amok", amount: "22.00", people: "Everyone" },
-  { id: "greens", name: "Morning glory", amount: "8.00", people: "Everyone" },
-  { id: "tea", name: "Iced tea", amount: "9.00", people: "Everyone" },
+  { id: "amok", name: "Fish amok", amount: "22.00" },
+  { id: "greens", name: "Morning glory", amount: "8.00" },
+  { id: "tea", name: "Iced tea", amount: "9.00" },
 ];
 const money = (amount) => formatMoney(amount, "USD");
+const sampleParticipants = ["Nary", "Sokha", "Mali"].map((name, index) => ({
+  display_name: name,
+  id: `00000000-0000-4000-8000-00000000000${index + 1}`,
+}));
+const sampleBill = {
+  currency: "USD",
+  currentParticipantId: sampleParticipants[0].id,
+  participants: sampleParticipants,
+  shareToken: "receipt-review-preview".padEnd(43, "_"),
+};
+const sampleScan = {
+  id: "00000000-0000-4000-8000-000000000004",
+  merchant_name: "Malis Phnom Penh",
+  items: sampleItems.map(({ id, name, amount }) => {
+    const minor = parseMoneyToMinor(amount, sampleBill.currency);
+    return {
+      id,
+      description: name,
+      quantity: 1,
+      unit_price_minor: minor,
+      total_minor: minor,
+    };
+  }),
+  total_minor: 3900,
+};
+const sampleConfirmationKey = "00000000-0000-4000-8000-000000000005";
 const subscribeReady = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
+
+function addSampleParticipant(_previous, formData, participants) {
+  const { data, errors } = parseAddParticipant(formData);
+  if (!data) return { errors };
+  const name = data.participantName;
+  if (
+    participants.some(
+      (person) => person.display_name.toLowerCase() === name.toLowerCase(),
+    )
+  ) {
+    return {
+      errors: {
+        participantName: "That name is already being used in this bill.",
+      },
+    };
+  }
+  return {
+    success: true,
+    participant: { display_name: name, id: crypto.randomUUID() },
+  };
+}
 
 function ScanIcon({ name, size = 20 }) {
   return (
@@ -119,15 +168,13 @@ function PaperReceipt({ playing, scanning }) {
 }
 
 function ScanConcept({ direction, playing, previewRef }) {
-  const id = useId();
   const [stage, setStage] = useState("Upload");
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [filename, setFilename] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [items, setItems] = useState(sampleItems);
   const [error, setError] = useState("");
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState(null);
   const [loadingMotion, setLoadingMotion] = useState(
     direction.id === "camera" ? "scan-frame" : "original",
   );
@@ -250,7 +297,7 @@ function ScanConcept({ direction, playing, previewRef }) {
     focusNext.current = focus;
     setAutoAdvance(false);
     setError("");
-    setAdded(false);
+    setAdded(null);
     setStage(next);
   }
 
@@ -261,8 +308,7 @@ function ScanConcept({ direction, playing, previewRef }) {
     setScanRun((run) => run + 1);
     focusNext.current = true;
     setError("");
-    setAdded(false);
-    setItems(sampleItems);
+    setAdded(null);
     if (direction.id === "camera" && (!photo || photoFailed)) {
       setPhoto({ src: receiptPhotoExample, example: true });
       setFilename("Example receipt photo");
@@ -297,7 +343,6 @@ function ScanConcept({ direction, playing, previewRef }) {
     setPhoto({ src: receiptPhotoExample, example: true });
     setFilename("Example receipt photo");
     setPhotoFailed(false);
-    setItems(sampleItems);
     changeStage("Upload", true);
   }
 
@@ -305,35 +350,25 @@ function ScanConcept({ direction, playing, previewRef }) {
     setFilename("");
     setPhoto(null);
     setPhotoFailed(false);
-    setItems(sampleItems);
     changeStage("Upload", true);
   }
 
-  function updateItem(itemId, key, value) {
-    setError("");
-    setItems((current) =>
-      current.map((item) =>
-        item.id === itemId ? { ...item, [key]: value } : item,
-      ),
+  function confirmSampleReceipt(_previous, formData) {
+    const { data, errors } = parseReceiptConfirmation(
+      formData,
+      sampleBill.currency,
     );
+    if (!data) return { errors };
+    setReviewTransition(null);
+    focusNext.current = true;
+    setAdded(data);
+    return { success: true };
   }
-
-  let total = 0;
-  let valid = true;
-  for (const item of items) {
-    try {
-      total += parseMoneyToMinor(item.amount, "USD");
-      if (!item.name.trim()) valid = false;
-    } catch {
-      valid = false;
-    }
-  }
-  if (!Number.isSafeInteger(total)) valid = false;
 
   const title = added
     ? "All shared. All set."
     : stage === "Review"
-      ? "A quick check, then share."
+      ? "Review receipt"
       : stage === "Scanning"
         ? "Finding the little details…"
         : photo
@@ -541,28 +576,13 @@ function ScanConcept({ direction, playing, previewRef }) {
           {added ? (
             <div className={styles.successSummary}>
               <span>
-                Malis Phnom Penh
-                <small>{items.length} items · shared your way</small>
+                {added.description}
+                <small>{added.itemRows.length} items · shared your way</small>
               </span>
-              <strong>{money(total)}</strong>
+              <strong>{money(added.totalMinor)}</strong>
             </div>
           ) : stage === "Review" ? (
-            <form
-              ref={reviewForm}
-              id={`${id}-review`}
-              className={styles.review}
-              onSubmit={(event) => {
-                event.preventDefault();
-                setReviewTransition(null);
-                focusNext.current = false;
-                if (!valid) {
-                  setError("Give each item a name and a valid amount.");
-                  return;
-                }
-                focusNext.current = true;
-                setAdded(true);
-              }}
-            >
+            <div ref={reviewForm} className={styles.review}>
               {photo && !photoFailed && (
                 <details
                   className={styles.originalReceipt}
@@ -602,71 +622,23 @@ function ScanConcept({ direction, playing, previewRef }) {
                 </details>
               )}
               <div data-review-reveal>
-                {photo && !photo.example && (
-                  <p className={styles.exampleNotice}>
-                    This design preview uses example items.
-                  </p>
-                )}
-                <div className={styles.reviewMerchant}>
-                  <span className={styles.merchantIcon}>
-                    <ScanIcon name="scan" />
-                  </span>
-                  <span>
-                    <strong>Malis Phnom Penh</strong>
-                    <small>Paid by Nary · USD</small>
-                  </span>
-                </div>
-                {items.map((item, index) => (
-                  <div className={styles.reviewItem} key={item.id}>
-                    <label className={styles.itemName}>
-                      <span className={styles.srOnly}>
-                        Item {index + 1} name
-                      </span>
-                      <input
-                        value={item.name}
-                        required
-                        onChange={(event) =>
-                          updateItem(item.id, "name", event.target.value)
-                        }
-                      />
-                    </label>
-                    <label className={styles.itemAmount}>
-                      <span className={styles.srOnly}>
-                        Item {index + 1} amount in USD
-                      </span>
-                      <span aria-hidden="true">$</span>
-                      <input
-                        value={item.amount}
-                        inputMode="decimal"
-                        required
-                        onChange={(event) =>
-                          updateItem(item.id, "amount", event.target.value)
-                        }
-                      />
-                    </label>
-                    <label className={styles.splitChoice}>
-                      <span>Split with</span>
-                      <select
-                        aria-label={`Split item ${index + 1} with`}
-                        value={item.people}
-                        onChange={(event) =>
-                          updateItem(item.id, "people", event.target.value)
-                        }
-                      >
-                        <option>Everyone</option>
-                        <option>Nary & Sokha</option>
-                        <option>Nary & Mali</option>
-                        <option>Nary</option>
-                      </select>
-                    </label>
-                  </div>
-                ))}
-                <div className={styles.total}>
-                  <span>Receipt total</span>
-                  <strong>{valid ? money(total) : "—"}</strong>
+                <p className={styles.exampleNotice}>
+                  This preview uses example items and people.
+                </p>
+                <div className={`app-panel @container ${styles.reviewPanel}`}>
+                  <ReceiptReviewForm
+                    bill={sampleBill}
+                    scan={sampleScan}
+                    confirmationKey={sampleConfirmationKey}
+                    previewActions={{
+                      confirm: confirmSampleReceipt,
+                      addParticipant: addSampleParticipant,
+                      cancel: () => changeStage("Upload", true),
+                    }}
+                  />
                 </div>
               </div>
-            </form>
+            </div>
           ) : stage === "Scanning" && loadingMotion !== "original" ? (
             <ReceiptLoadingStatus
               motion={loadingMotion}
@@ -724,91 +696,81 @@ function ScanConcept({ direction, playing, previewRef }) {
             </p>
           )}
         </div>
-        <footer
-          className={styles.pageFooter}
-          data-review-reveal={stage === "Review" || undefined}
-        >
-          {added ? (
-            <DesignButton
-              variant="secondary"
-              icon="replay"
-              onClick={resetReceipt}
-            >
-              Try another receipt
-            </DesignButton>
-          ) : stage === "Review" ? (
-            <>
-              <DesignButton type="submit" form={`${id}-review`} icon="check">
-                Add to bill · {valid ? money(total) : "—"}
-              </DesignButton>
-              <span className={styles.footerHint}>
-                Your balance updates after you confirm.
-              </span>
-            </>
-          ) : stage === "Scanning" ? (
-            <DesignButton
-              variant="ghost"
-              onClick={() => changeStage("Upload", true)}
-            >
-              Cancel scan
-            </DesignButton>
-          ) : (
-            <>
+        {(stage !== "Review" || added) && (
+          <footer className={styles.pageFooter}>
+            {added ? (
               <DesignButton
-                icon={
-                  photoFailed
-                    ? "upload"
-                    : filename
-                      ? "arrow"
-                      : direction.id === "spotlight"
-                        ? "upload"
-                        : undefined
-                }
-                onClick={() =>
-                  photoFailed
-                    ? fileInput.current?.click()
-                    : filename
-                      ? scanExample()
-                      : (direction.id === "spotlight"
-                          ? fileInput
-                          : cameraInput
-                        ).current?.click()
-                }
+                variant="secondary"
+                icon="replay"
+                onClick={resetReceipt}
               >
-                {!filename && !photoFailed && direction.id !== "spotlight" && (
-                  <ScanIcon name="camera" />
-                )}
-                {photoFailed
-                  ? "Choose a different image"
-                  : filename
-                    ? "Scan receipt"
-                    : direction.id === "spotlight"
-                      ? "Choose receipt image"
-                      : "Take a photo"}
+                Try another receipt
               </DesignButton>
-              {direction.id !== "spotlight" && !filename && (
+            ) : stage === "Scanning" ? (
+              <DesignButton
+                variant="ghost"
+                onClick={() => changeStage("Upload", true)}
+              >
+                Cancel scan
+              </DesignButton>
+            ) : (
+              <>
                 <DesignButton
-                  variant="ghost"
-                  icon="upload"
-                  onClick={() => fileInput.current?.click()}
+                  icon={
+                    photoFailed
+                      ? "upload"
+                      : filename
+                        ? "arrow"
+                        : direction.id === "spotlight"
+                          ? "upload"
+                          : undefined
+                  }
+                  onClick={() =>
+                    photoFailed
+                      ? fileInput.current?.click()
+                      : filename
+                        ? scanExample()
+                        : (direction.id === "spotlight"
+                            ? fileInput
+                            : cameraInput
+                          ).current?.click()
+                  }
                 >
-                  Choose from photos
+                  {!filename &&
+                    !photoFailed &&
+                    direction.id !== "spotlight" && <ScanIcon name="camera" />}
+                  {photoFailed
+                    ? "Choose a different image"
+                    : filename
+                      ? "Scan receipt"
+                      : direction.id === "spotlight"
+                        ? "Choose receipt image"
+                        : "Take a photo"}
                 </DesignButton>
-              )}
-              {photo && !photoFailed && (
-                <DesignButton
-                  variant="ghost"
-                  onClick={() => cameraInput.current?.click()}
-                >
-                  <ScanIcon name="camera" /> Retake photo
-                </DesignButton>
-              )}
-              <span className={styles.footerHint}>
-                JPG, PNG or HEIC · up to 10 MB
-              </span>
-            </>
-          )}
-        </footer>
+                {direction.id !== "spotlight" && !filename && (
+                  <DesignButton
+                    variant="ghost"
+                    icon="upload"
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    Choose from photos
+                  </DesignButton>
+                )}
+                {photo && !photoFailed && (
+                  <DesignButton
+                    variant="ghost"
+                    onClick={() => cameraInput.current?.click()}
+                  >
+                    <ScanIcon name="camera" /> Retake photo
+                  </DesignButton>
+                )}
+                <span className={styles.footerHint}>
+                  JPG, PNG or HEIC · up to 10 MB
+                </span>
+              </>
+            )}
+          </footer>
+        )}
         <input
           ref={fileInput}
           hidden

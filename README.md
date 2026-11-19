@@ -179,8 +179,8 @@ retains three page directions. For design 3, **Ready for a close-up**, the
 [Scanning motion comparison](http://localhost:3000/design-system#receipt-loading)
 shows **One-way scan**, **Soft shimmer**, **Breathing frame**, **Circular loader**
 and **Pulsing dots** on the same sample photo. Option **6, Scan + breathing
-frame**, is design 3's default: bright thin lavender light, coordinated corners,
-a short pause, pulsing dots and a shared-photo transition into review.
+frame**, is design 3's default. A thin lavender light stays inside the corner
+guides and leads into a transition that moves the photo into review.
 [Open the refined combination](http://localhost:3000/design-system#receipt-loading-scan-frame).
 **Preview in design 3** loops the selected style in the full camera layout.
 **Preview scan to review** fades the scan decorations, moves the same photo into
@@ -188,8 +188,12 @@ the Original receipt thumbnail and reveals the heading, form and action over
 480ms. Reduced motion switches directly to review. **Compare original motion**
 restores the earlier beam/bar, and shared
 Pause/Play controls motion.
-New effects pause offscreen, in hidden tabs and behind dialogs; reduced motion
-keeps the previews still. These are local design comparisons with sample items.
+New effects pause offscreen, in hidden tabs and behind dialogs. Reduced motion
+keeps the previews still.
+The studio uses the main app's receipt review form with sample items and people.
+Try editing quantities and prices, assigning items, and confirming a sample
+expense in your browser. The shared adjustment menu offers **By item share**,
+**Split evenly**, and **Custom amounts**.
 The intended flow is Bill → Add expense drawer → full receipt page, with
 Scanning and Review states → Bill after confirmation. The polished scanning
 design is not yet connected to live receipt actions.

@@ -55,7 +55,12 @@ function readMoney(value, currency, allowZero = false) {
   }
 }
 
-export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
+export function ReceiptReviewForm({
+  bill,
+  confirmationKey,
+  scan,
+  previewActions,
+}) {
   const router = useRouter();
   const prefix = useId();
   const editing = Boolean(scan.expense);
@@ -123,16 +128,20 @@ export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
     scan.adjustment_method ?? "proportional",
   );
   const [state, action, pending] = useActionState(
-    editing ? updateReceiptAction : confirmReceiptAction,
+    previewActions?.confirm ??
+      (editing ? updateReceiptAction : confirmReceiptAction),
     initialState,
   );
 
   useEffect(() => {
-    if (state.success) {
+    if (state.success && !previewActions) {
       router.push(`/b/${bill.shareToken}`);
       router.refresh();
     }
-  }, [bill.shareToken, router, state]);
+  }, [bill.shareToken, previewActions, router, state]);
+
+  // Gallery specimens can be narrow even on a wide browser viewport.
+  const reviewColumns = previewActions ? "@sm:grid-cols-2" : "sm:grid-cols-2";
 
   useEffect(() => {
     if (!focusItem.current) return;
@@ -300,6 +309,21 @@ export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
         </p>
         <AddParticipantForm
           shareToken={bill.shareToken}
+          addParticipant={
+            previewActions
+              ? (previous, formData) =>
+                  previewActions.addParticipant(
+                    previous,
+                    formData,
+                    participants,
+                  )
+              : undefined
+          }
+          hint={
+            previewActions
+              ? "This person is added to the sample bill."
+              : undefined
+          }
           onAdded={(person) =>
             setAddedPeople((current) =>
               current.some((row) => row.id === person.id)
@@ -330,7 +354,7 @@ export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
         )}
         <input type="hidden" name="itemCount" value={items.length} />
 
-        <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+        <div className={`grid min-w-0 gap-5 ${reviewColumns}`}>
           <label className="text-foreground grid min-w-0 gap-2 text-sm font-semibold">
             Expense description
             <input
@@ -735,15 +759,13 @@ export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
             value={adjustmentMethod}
             onChange={(event) => setAdjustmentMethod(event.target.value)}
           >
-            <option value="proportional">
-              Proportionally to assigned items
-            </option>
-            <option value="equal">Equally between included people</option>
+            <option value="proportional">By item share</option>
+            <option value="equal">Split evenly</option>
             <option value="custom">Custom amounts</option>
           </SelectControl>
         </label>
         {adjustmentMethod === "custom" ? (
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <div className={`grid min-w-0 gap-3 ${reviewColumns}`}>
             {participants.map((person) => (
               <label
                 key={person.id}
@@ -893,12 +915,18 @@ export function ReceiptReviewForm({ bill, confirmationKey, scan }) {
             ? "Changes affect balances only after saving."
             : "Nothing affects balances until this confirmation succeeds."}
         </p>
-        <Link
-          href={`/b/${bill.shareToken}`}
-          className="text-brand inline-flex min-h-11 items-center text-sm font-semibold"
-        >
-          Cancel
-        </Link>
+        {previewActions ? (
+          <Button type="button" variant="ghost" onClick={previewActions.cancel}>
+            Cancel
+          </Button>
+        ) : (
+          <Link
+            href={`/b/${bill.shareToken}`}
+            className="text-brand inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            Cancel
+          </Link>
+        )}
       </RetainedForm>
     </>
   );

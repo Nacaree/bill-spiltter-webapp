@@ -8,6 +8,27 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Shared receipt review — Nov 19
+
+All three receipt scanning previews in the design studio now render the main
+app's `ReceiptReviewForm`. The sample bill supports adding people, editing item
+quantities and prices, assigning items, and previewing shares. The studio runs
+the same receipt confirmation validation in the browser. Confirming shows a
+sample expense summary, and Cancel returns to the upload stage. The selected
+photo stays in the browser, and the Original receipt thumbnail is still the
+target of the scan transition. The live bill continues to use its existing
+server actions.
+
+The shared adjustment menu reads **By item share**, **Split evenly**, and
+**Custom amounts**. The first two labels are shorter, with the same saved values
+and calculation rules. The default scan line is bounded by the purple corner
+guides (Nov 18).
+
+The 12 existing receipt review component tests passed after the form was shared.
+Local Chromium and WebKit checks at 320px and 1280px covered scan to review,
+adding a sample person, validation and error recovery, confirmation, and
+cancellation. The checked preview flows made no bill mutations.
+
 ## Receipt scanning motion comparisons — Nov 16
 
 Checkpoint is on `main`; use `git log -1` for its saved commit. The receipt flow
