@@ -8,6 +8,7 @@ if (existsSync(".env.sentry-build-plugin"))
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       bodySizeLimit: "4mb",
     },
