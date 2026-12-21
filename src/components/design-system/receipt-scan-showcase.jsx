@@ -354,6 +354,11 @@ function ScanConcept({ direction, playing, previewRef }) {
   }
 
   function confirmSampleReceipt(_previous, formData) {
+    // The studio hides Expense description; the merchant names the expense.
+    formData.set(
+      "description",
+      String(formData.get("merchantName") ?? "").trim() || "Receipt",
+    );
     const { data, errors } = parseReceiptConfirmation(
       formData,
       sampleBill.currency,
@@ -630,6 +635,8 @@ function ScanConcept({ direction, playing, previewRef }) {
                     bill={sampleBill}
                     scan={sampleScan}
                     confirmationKey={sampleConfirmationKey}
+                    showDescription={false}
+                    tipLabel="Service charge"
                     previewActions={{
                       confirm: confirmSampleReceipt,
                       addParticipant: addSampleParticipant,
