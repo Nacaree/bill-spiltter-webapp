@@ -34,7 +34,12 @@ test("approved foundations are locked and confirmations support the keyboard", a
   await expect(
     page.getByRole("heading", { name: "Approved foundations" }),
   ).toBeVisible();
-  await expect(page.getByRole("slider")).toHaveCount(0);
+  // The settle studio has a payment slider; the foundations must have none.
+  await expect(
+    page
+      .getByRole("complementary", { name: "Approved foundations" })
+      .getByRole("slider"),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Reset defaults" }),
   ).toHaveCount(0);

@@ -5,13 +5,13 @@
 
 ## Task
 
-Current focus: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
+Settle (Dec 23): user selected **Atelier Orbit** in `/design-system#settle-screen`. Studio only with sample data; next is bringing it into Screen 2. Details in HANDOFF.
+Receipt scanning: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
 Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
 Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal. Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.
 Nov 16: Screen 2 Add expense has a rounded lavender Category & notes row, live category/note summary, rotating chevron, smooth expansion and inset keyboard focus. Everyone’s share preview is removed; splitting/validation remain. Shared form headers use the people drawer’s white surface fade while scrolled, clearing at the top/reopen.
 Empty Expenses heading: “No expenses yet.” It has one main Add expense action; the duplicate Add first expense link is removed. It uses the user’s receipt/arrow/dollar-coin reference. “No expenses found” uses the selected Tabler outline search/question icon in purple (Nov 11). Both retain the 7px/2.4s float; paused behind drawers/offscreen/hidden tabs and still for reduced motion.
-User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks.
-Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done.
+User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks. Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done.
 
 ## Latest hosted evidence (Oct 25; not refreshed)
 

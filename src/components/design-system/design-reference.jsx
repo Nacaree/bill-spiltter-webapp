@@ -17,6 +17,7 @@ import { FormShowcase } from "./form-showcase";
 import { AddBillShowcase } from "./add-bill-showcase";
 import { ReceiptScanShowcase } from "./receipt-scan-showcase";
 import { ExpensesShowcase } from "./expenses-showcase";
+import { SettleConcepts } from "./settle-concepts";
 import { DatePickerShowcase } from "./date-picker-showcase";
 import { DesignCopyButton } from "./copy-button";
 import { IconComparison } from "./icon-comparison";
@@ -277,6 +278,7 @@ export function DesignReference() {
           <a href="#expenses-page">Expenses page</a>
           <a href="#expense-drawer">Expense drawers</a>
           <a href="#expense-search">Expense search</a>
+          <a href="#settle-screen">Settle screen</a>
           <span className={styles.navCaption}>
             Made to be adjusted <span aria-hidden="true">↘</span>
           </span>
@@ -689,6 +691,14 @@ export function DesignReference() {
                 description="Three full-page scanning directions. Compare adding a photo, watching it scan, and checking the items before sharing."
               />
               <ReceiptScanShowcase />
+            </section>
+            <section id="settle-screen" className={styles.section}>
+              <SectionHeading
+                number="11"
+                title="Settling up, six ways"
+                description="Atelier Orbit is the chosen Settle screen; the other five stay for comparison. Switch who’s looking and how many are at the table, then pay, pay part of it, or undo."
+              />
+              <SettleConcepts />
             </section>
           </div>
 
