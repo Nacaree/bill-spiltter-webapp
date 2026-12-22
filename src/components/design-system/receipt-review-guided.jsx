@@ -16,15 +16,17 @@ import { allocateReceiptReview } from "@/lib/receipt-review";
 import { DesignButton } from "./primitives";
 import { expenseCategories, getExpenseCategory } from "./expense-categories";
 import {
+  AvatarStack,
   Confirmed,
   CURRENCY,
   money,
   people,
-  PeopleToggles,
   personById,
   PhoneHeader,
-  ShareList,
 } from "./receipt-review-parts";
+import { AssignSheet, MismatchSheet, Tick } from "./receipt-review-sheets";
+import { ShareBreakdown } from "./receipt-review-shares";
+import { useKeyboardOpen } from "./use-keyboard-open";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-review-concepts.module.css";
 
@@ -117,6 +119,14 @@ function validQuantity(value) {
   }
 }
 
+function sharedByLabel(ids) {
+  if (!ids.length) return "Choose who shared it";
+  if (ids.length === everyone.length) return "Everyone";
+  const names = ids.map((id) => personById(id).name);
+  if (names.length === 1) return `Only ${names[0]}`;
+  return names.length === 2 ? names.join(" & ") : `${names.length} people`;
+}
+
 /** The same amounts, checks and allocation as the live receipt form. */
 function review({ items, extras, method, custom, details }) {
   const rows = items.map((item) => {
@@ -155,18 +165,33 @@ function review({ items, extras, method, custom, details }) {
     ready: false,
     extrasNeedCheck: !extrasValid,
   };
-  if (!rows.length) return { ...base, message: "Add at least one item." };
-  if (rows.some((row) => row.invalid))
-    return { ...base, message: "Finish the highlighted item." };
+  if (!rows.length)
+    return {
+      ...base,
+      message: "Add at least one item.",
+      target: { type: "add" },
+    };
+  const invalid = rows.find((row) => row.invalid);
+  if (invalid)
+    return {
+      ...base,
+      message: "Finish the highlighted item.",
+      target: { type: "item", id: invalid.id },
+    };
   if (unassigned)
     return {
       ...base,
       message: `${unassigned} item${unassigned > 1 ? "s" : ""} still need${unassigned > 1 ? "" : "s"} someone.`,
+      target: {
+        type: "people",
+        id: rows.find((row) => !row.peopleIds.length).id,
+      },
     };
   if (!extrasValid)
     return {
       ...base,
       message: "Check the amounts in Tax, service & discount.",
+      target: { type: "extras" },
     };
 
   const toShare = amounts.total - itemTotal;
@@ -178,6 +203,7 @@ function review({ items, extras, method, custom, details }) {
         ...base,
         extrasNeedCheck: true,
         message: "Enter a valid custom amount for everyone.",
+        target: { type: "extras" },
       };
     customLeft = toShare - entered.reduce((sum, value) => sum + value, 0);
     if (customLeft !== 0)
@@ -185,6 +211,7 @@ function review({ items, extras, method, custom, details }) {
         ...base,
         extrasNeedCheck: true,
         message: `Custom amounts are ${money(Math.abs(customLeft))} ${customLeft > 0 ? "short" : "over"}.`,
+        target: { type: "extras" },
       };
   }
   let allocation;
@@ -203,7 +230,12 @@ function review({ items, extras, method, custom, details }) {
       totalMinor: amounts.total,
     });
   } catch (error) {
-    return { ...base, extrasNeedCheck: true, message: error.message };
+    return {
+      ...base,
+      extrasNeedCheck: true,
+      message: error.message,
+      target: { type: "extras" },
+    };
   }
   const shares = new Map(everyone.map((id) => [id, 0]));
   allocation.finalShares.forEach((row) =>
@@ -221,39 +253,71 @@ function review({ items, extras, method, custom, details }) {
   const expected = itemTotal + amounts.tax + amounts.service - amounts.discount;
   const difference = amounts.total - expected;
   const subtotalDifference = itemTotal - amounts.subtotal;
-  const flagged = rows.filter((row) => row.flagged).length;
+  const flagged = rows.filter((row) => row.flagged);
   const ready = Boolean(details.date);
-  const done = { ...base, shares, adjustments, ready };
-  if (!ready) return { ...done, message: "Choose a date." };
+  const done = {
+    ...base,
+    shares,
+    adjustments,
+    assignments: allocation.itemAssignments,
+    ready,
+  };
+  if (!ready)
+    return {
+      ...done,
+      message: "Choose a date.",
+      target: { type: "details" },
+    };
   if (difference !== 0)
     return {
       ...done,
       extrasNeedCheck: true,
-      message: `The printed total is ${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than these lines. If you add it now, the difference is shared too.`,
+      message: `The printed total is ${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than these lines.`,
+      target: { type: "extras" },
+      mismatch: {
+        kind: "total",
+        linesMinor: expected,
+        printedMinor: amounts.total,
+      },
     };
   if (subtotalDifference !== 0)
     return {
       ...done,
       extrasNeedCheck: true,
       message: `Items are ${money(Math.abs(subtotalDifference))} ${subtotalDifference > 0 ? "over" : "under"} the printed subtotal.`,
+      target: { type: "extras" },
+      mismatch: {
+        kind: "subtotal",
+        linesMinor: itemTotal,
+        printedMinor: amounts.subtotal,
+      },
     };
-  if (flagged)
+  if (flagged.length)
     return {
       ...done,
-      message: `${flagged} line${flagged > 1 ? "s were" : " was"} hard to read. Take a quick look.`,
+      message: `${flagged.length} line${flagged.length > 1 ? "s were" : " was"} hard to read. Take a quick look.`,
+      target: { type: "item", id: flagged[0].id },
     };
   return { ...done, good: true, message: "Everything matches the receipt." };
 }
 
-function Disclosure({ label, summary, amount, warn, defaultOpen, children }) {
-  const [open, setOpen] = useState(Boolean(defaultOpen));
+function Disclosure({
+  label,
+  summary,
+  amount,
+  warn,
+  open,
+  onOpenChange,
+  triggerRef,
+  children,
+}) {
   return (
     <Collapsible.Root
       className={cn(styles.fold, warn && styles.foldWarn)}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
     >
-      <Collapsible.Trigger className={styles.foldTrigger}>
+      <Collapsible.Trigger ref={triggerRef} className={styles.foldTrigger}>
         <span className={styles.foldLabel}>
           <span>
             {label}
@@ -294,11 +358,65 @@ function Field({ label, invalid, ...props }) {
   );
 }
 
-function LineEditor({ item, update, draft, onRemove, onDone }) {
+function SharedBy({ item, onOpen }) {
+  const label = sharedByLabel(item.peopleIds);
+  return (
+    <button
+      type="button"
+      className={cn(
+        styles.sharedBy,
+        !item.peopleIds.length && styles.sharedByEmpty,
+      )}
+      aria-haspopup="dialog"
+      aria-label={`${item.name || "New item"} shared by: ${label}. Change`}
+      onClick={(event) => onOpen(item, event.currentTarget)}
+    >
+      {item.peopleIds.length > 0 && item.peopleIds.length <= 2 && (
+        <AvatarStack ids={item.peopleIds} />
+      )}
+      <span>{label}</span>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+const UNDO_MS = 8000;
+
+function UndoRemoval({ name, onUndo, onExpire }) {
+  const [held, setHeld] = useState(false);
+  const expire = useRef(onExpire);
+  useEffect(() => {
+    expire.current = onExpire;
+  });
+  useEffect(() => {
+    if (held) return;
+    const timer = setTimeout(() => expire.current(), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+  return (
+    <div
+      className={styles.undo}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+    >
+      <p>
+        <span>{name}</span> removed
+      </p>
+      <button type="button" onClick={onUndo}>
+        Undo
+      </button>
+    </div>
+  );
+}
+
+function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
   const root = useRef(null);
   useEffect(() => {
-    root.current?.querySelector("input")?.focus({ preventScroll: true });
-  }, []);
+    // Only a new item needs typing straight away. Focusing a field on an
+    // existing one would raise the phone keyboard over half the screen.
+    const target = isNew ? root.current?.querySelector("input") : root.current;
+    target?.focus({ preventScroll: true });
+  }, [isNew]);
 
   // Match the live form: quantity and unit price refill the line total.
   function reprice(patch) {
@@ -312,7 +430,13 @@ function LineEditor({ item, update, draft, onRemove, onDone }) {
     update(patch);
   }
   return (
-    <div ref={root} className={cn(styles.editor, styles.guidedEditor)}>
+    <div
+      ref={root}
+      role="group"
+      tabIndex={-1}
+      aria-label={`Edit ${item.name || "new item"}`}
+      className={cn(styles.editor, styles.guidedEditor)}
+    >
       <Field
         label="Item"
         value={item.name}
@@ -349,7 +473,7 @@ function LineEditor({ item, update, draft, onRemove, onDone }) {
         />
       </div>
       <span className={styles.editorLabel}>Shared by</span>
-      <PeopleToggles draft={draft} item={item} />
+      <SharedBy item={item} onOpen={onAssign} />
       <div className={styles.editorActions}>
         <DesignButton
           variant="secondary"
@@ -369,8 +493,24 @@ function LineEditor({ item, update, draft, onRemove, onDone }) {
 function GuidedPhone({ sample }) {
   const [state, setState] = useState(() => startingDraft(sample));
   const [editing, setEditing] = useState(null);
+  const [newItemId, setNewItemId] = useState(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(
+    () => review(startingDraft(sample)).extrasNeedCheck,
+  );
+  const [removed, setRemoved] = useState(null); // { item, index } until undone
+  const [selected, setSelected] = useState(null); // item ids, or null when off
+  // Contents outlive `open`, so a closing sheet doesn't change mid-animation.
+  const [sheet, setSheet] = useState({ open: false, type: null });
+  const keyboardOpen = useKeyboardOpen();
+  const afterSheet = useRef(null);
+  const sheetTrigger = useRef(null);
+  const detailsTrigger = useRef(null);
+  const extrasTrigger = useRef(null);
+  const selectButton = useRef(null);
+  const itemNodes = useRef(new Map());
   const photoId = useId();
   const addButton = useRef(null);
   const lines = useRef(new Map());
@@ -393,23 +533,115 @@ function GuidedPhone({ sample }) {
     totalMinor: result.totalMinor,
     payerId: details.payerId,
     merchant: details.merchant.trim() || "Receipt",
-    togglePerson(itemId, personId) {
-      const item = state.items.find((row) => row.id === itemId);
-      updateItem(itemId, {
-        peopleIds: everyone.filter((id) =>
-          id === personId
-            ? !item.peopleIds.includes(id)
-            : item.peopleIds.includes(id),
-        ),
-      });
-    },
     reset() {
       setState(startingDraft(sample));
       setEditing(null);
+      setRemoved(null);
       setPhotoOpen(false);
       setConfirmed(false);
+      setDetailsOpen(false);
+      setExtrasOpen(review(startingDraft(sample)).extrasNeedCheck);
     },
   };
+
+  // Bring a problem to the top of the screen, clear of the bottom bar.
+  function reveal(find, focus) {
+    requestAnimationFrame(() => {
+      const node = find();
+      if (!node) return;
+      const still = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      node.scrollIntoView({
+        block: "start",
+        behavior: still ? "auto" : "smooth",
+      });
+      if (focus) node.focus({ preventScroll: true });
+    });
+  }
+  function goTo(target) {
+    setSelected(null);
+    if (target.type === "item" || target.type === "people") {
+      if (target.type === "item") setEditing(target.id);
+      else {
+        const item = state.items.find((row) => row.id === target.id);
+        const node = itemNodes.current.get(target.id);
+        openAssign(item, node?.querySelector("[aria-haspopup]"));
+      }
+      // The editor takes focus itself as it opens.
+      reveal(() => itemNodes.current.get(target.id));
+    } else if (target.type === "extras") {
+      setExtrasOpen(true);
+      reveal(() => extrasTrigger.current, true);
+    } else if (target.type === "details") {
+      setDetailsOpen(true);
+      reveal(() => detailsTrigger.current, true);
+    } else reveal(() => addButton.current, true);
+  }
+
+  function openAssign(item, trigger) {
+    sheetTrigger.current = trigger;
+    setSheet({ open: true, type: "assign", itemIds: [item.id] });
+  }
+  function openBatch(event) {
+    sheetTrigger.current = event.currentTarget;
+    // Start empty: picking two names is quicker than clearing everyone else.
+    setSheet({
+      open: true,
+      type: "assign",
+      itemIds: selected,
+      peopleIds: [],
+    });
+  }
+  function changeSheetPeople(peopleIds) {
+    // One item updates as you tap; a batch waits for Apply.
+    if (sheet.itemIds.length === 1) updateItem(sheet.itemIds[0], { peopleIds });
+    else setSheet((now) => ({ ...now, peopleIds }));
+  }
+  function finishAssign() {
+    if (sheet.itemIds.length > 1)
+      setState((now) => ({
+        ...now,
+        items: now.items.map((item) =>
+          sheet.itemIds.includes(item.id)
+            ? { ...item, peopleIds: sheet.peopleIds }
+            : item,
+        ),
+      }));
+    if (selected) {
+      setSelected(null);
+      sheetTrigger.current = null;
+    }
+    closeSheet();
+  }
+  function closeSheet(next = null) {
+    afterSheet.current = next;
+    setSheet((now) => ({ ...now, open: false }));
+  }
+  // Follow-ups wait for the sheet to leave, so focus and scroll aren't undone.
+  function handleSheetClosed(event) {
+    event.preventDefault();
+    const next = afterSheet.current;
+    afterSheet.current = null;
+    if (next) return next();
+    const target = sheetTrigger.current?.isConnected
+      ? sheetTrigger.current
+      : selectButton.current;
+    target?.focus({ preventScroll: true });
+  }
+  function submit(event) {
+    if (!result.mismatch) return setConfirmed(true);
+    sheetTrigger.current = event.currentTarget;
+    setSheet({ open: true, type: "mismatch", mismatch: result.mismatch });
+  }
+  function fixMismatch() {
+    // A line the scanner struggled with is the likeliest culprit.
+    const flagged = result.rows.find((row) => row.flagged);
+    const target = flagged
+      ? { type: "item", id: flagged.id }
+      : { type: "extras" };
+    closeSheet(() => goTo(target));
+  }
 
   function addItem() {
     const id = `new-${nextId.current++}`;
@@ -428,20 +660,37 @@ function GuidedPhone({ sample }) {
         },
       ],
     }));
+    setNewItemId(id);
     setEditing(id);
   }
   function finishItem(id) {
     updateItem(id, { flagged: false });
+    setNewItemId(null);
     setEditing(null);
     requestAnimationFrame(() => lines.current.get(id)?.focus());
   }
   function removeItem(id) {
+    const index = state.items.findIndex((item) => item.id === id);
+    const item = state.items[index];
+    // Backing out of an untouched new line leaves nothing worth restoring.
+    const blank = !item.name.trim() && !item.price.trim() && !item.total.trim();
     setState((now) => ({
       ...now,
-      items: now.items.filter((item) => item.id !== id),
+      items: now.items.filter((row) => row.id !== id),
     }));
+    setRemoved(blank ? null : { item, index });
+    setNewItemId(null);
     setEditing(null);
-    requestAnimationFrame(() => addButton.current?.focus());
+    requestAnimationFrame(() =>
+      addButton.current?.focus({ preventScroll: true }),
+    );
+  }
+  function undoRemove() {
+    const { item, index } = removed;
+    setState((now) => ({ ...now, items: now.items.toSpliced(index, 0, item) }));
+    setRemoved(null);
+    setSelected(null);
+    requestAnimationFrame(() => lines.current.get(item.id)?.focus());
   }
   function changeMethod(next) {
     setState((now) => ({
@@ -469,6 +718,18 @@ function GuidedPhone({ sample }) {
     );
 
   const { amounts } = result;
+  const selecting = selected !== null;
+  const undo = removed && (
+    <UndoRemoval
+      key={removed.item.id}
+      name={removed.item.name.trim() || "Item"}
+      onUndo={undoRemove}
+      onExpire={() => setRemoved(null)}
+    />
+  );
+  const sheetItems = (sheet.itemIds ?? [])
+    .map((id) => state.items.find((item) => item.id === id))
+    .filter(Boolean);
   const extrasSummary = [
     amounts.tax > 0 && `${money(amounts.tax)} tax`,
     amounts.service > 0 && `${money(amounts.service)} service`,
@@ -484,12 +745,15 @@ function GuidedPhone({ sample }) {
       <PhoneHeader
         eyebrow="ALMOST THERE"
         title="Check the receipt."
-        caption="Tap a line to fix it. Tap a face to share it."
+        caption="Tap a line to fix it. Tap the names to share it."
       />
       <div className={styles.body}>
         <Disclosure
           label={draft.merchant}
           summary={`${personById(details.payerId).name} paid · ${formatPickerDate(details.date)} · ${category.label}`}
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+          triggerRef={detailsTrigger}
         >
           <Field
             label="Merchant"
@@ -526,15 +790,30 @@ function GuidedPhone({ sample }) {
         <div className={styles.paper}>
           <div className={styles.paperHead}>
             <strong>ITEMS</strong>
-            <button
-              type="button"
-              className={styles.photoToggle}
-              aria-expanded={photoOpen}
-              aria-controls={photoId}
-              onClick={() => setPhotoOpen((open) => !open)}
-            >
-              {photoOpen ? "Hide receipt photo" : "View receipt photo"}
-            </button>
+            <div className={styles.paperTools}>
+              <button
+                type="button"
+                className={styles.photoToggle}
+                aria-expanded={photoOpen}
+                aria-controls={photoId}
+                onClick={() => setPhotoOpen((open) => !open)}
+              >
+                {photoOpen ? "Hide receipt photo" : "View receipt photo"}
+              </button>
+              {(selecting || state.items.length > 1) && (
+                <button
+                  ref={selectButton}
+                  type="button"
+                  className={styles.photoToggle}
+                  onClick={() => {
+                    setEditing(null);
+                    setSelected(selecting ? null : []);
+                  }}
+                >
+                  {selecting ? "Cancel selection" : "Select items"}
+                </button>
+              )}
+            </div>
             <div id={photoId} hidden={!photoOpen}>
               <Image
                 src={receiptPhotoExample}
@@ -545,52 +824,116 @@ function GuidedPhone({ sample }) {
             </div>
           </div>
           <ul className={styles.paperItems}>
-            {result.rows.map((item) =>
-              editing === item.id ? (
-                <li key={item.id}>
-                  <LineEditor
-                    item={item}
-                    draft={draft}
-                    update={(patch) => updateItem(item.id, patch)}
-                    onRemove={() => removeItem(item.id)}
-                    onDone={() => finishItem(item.id)}
-                  />
+            {result.rows.map((item) => {
+              const picked = selecting && selected.includes(item.id);
+              const line = (
+                <>
+                  <span>
+                    {item.quantity.trim() !== "1" && <em>{item.quantity}×</em>}
+                    {item.name || "New item"}
+                  </span>
+                  {item.flagged && (
+                    <span className={styles.checkBadge}>Check</span>
+                  )}
+                  <span className={styles.leader} aria-hidden="true" />
+                  <strong>{money(item.totalMinor)}</strong>
+                </>
+              );
+              return (
+                <li
+                  key={item.id}
+                  ref={(node) => {
+                    if (node) itemNodes.current.set(item.id, node);
+                    else itemNodes.current.delete(item.id);
+                  }}
+                  className={cn(
+                    styles.revealTarget,
+                    editing !== item.id && !selecting && styles.paperRow,
+                  )}
+                >
+                  {editing === item.id ? (
+                    <LineEditor
+                      item={item}
+                      isNew={newItemId === item.id}
+                      onAssign={openAssign}
+                      update={(patch) => updateItem(item.id, patch)}
+                      onRemove={() => removeItem(item.id)}
+                      onDone={() => finishItem(item.id)}
+                    />
+                  ) : selecting ? (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={picked}
+                      className={styles.pickLine}
+                      onClick={() =>
+                        setSelected((now) =>
+                          picked
+                            ? now.filter((id) => id !== item.id)
+                            : [...now, item.id],
+                        )
+                      }
+                    >
+                      <Tick />
+                      <span className={styles.pickText}>
+                        <span className={styles.paperLine}>{line}</span>
+                        <small>{sharedByLabel(item.peopleIds)}</small>
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        ref={(node) => {
+                          if (node) lines.current.set(item.id, node);
+                          else lines.current.delete(item.id);
+                        }}
+                        className={cn(
+                          styles.paperLine,
+                          item.invalid && styles.invalid,
+                        )}
+                        onClick={() => setEditing(item.id)}
+                        aria-label={`Edit ${item.name || "new item"}, ${money(item.totalMinor)}${item.flagged ? ", hard to read" : ""}`}
+                      >
+                        {line}
+                        <svg
+                          className={styles.editCue}
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
+                        </svg>
+                      </button>
+                      <div className={styles.rowActions}>
+                        <SharedBy item={item} onOpen={openAssign} />
+                        {item.flagged && !item.invalid && (
+                          <button
+                            type="button"
+                            className={styles.looksRight}
+                            aria-label={`${item.name} looks right`}
+                            onClick={() => finishItem(item.id)}
+                          >
+                            <span aria-hidden="true">✓</span> Looks right
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </li>
-              ) : (
-                <li key={item.id} className={styles.paperRow}>
-                  <button
-                    type="button"
-                    ref={(node) => {
-                      if (node) lines.current.set(item.id, node);
-                      else lines.current.delete(item.id);
-                    }}
-                    className={cn(
-                      styles.paperLine,
-                      item.invalid && styles.invalid,
-                    )}
-                    onClick={() => setEditing(item.id)}
-                    aria-label={`Edit ${item.name || "new item"}, ${money(item.totalMinor)}${item.flagged ? ", hard to read" : ""}`}
-                  >
-                    <span>
-                      {item.quantity.trim() !== "1" && (
-                        <em>{item.quantity}×</em>
-                      )}
-                      {item.name || "New item"}
-                    </span>
-                    {item.flagged && (
-                      <span className={styles.checkBadge}>Check</span>
-                    )}
-                    <span className={styles.leader} aria-hidden="true" />
-                    <strong>{money(item.totalMinor)}</strong>
-                  </button>
-                  <PeopleToggles draft={draft} item={item} compact />
-                </li>
-              ),
-            )}
+              );
+            })}
           </ul>
           <button
             ref={addButton}
             type="button"
+            hidden={selecting}
             className={styles.addLine}
             onClick={addItem}
           >
@@ -603,7 +946,9 @@ function GuidedPhone({ sample }) {
               net ? `${net < 0 ? "−" : "+"}${money(Math.abs(net))}` : undefined
             }
             warn={result.extrasNeedCheck}
-            defaultOpen={result.extrasNeedCheck}
+            open={extrasOpen}
+            onOpenChange={setExtrasOpen}
+            triggerRef={extrasTrigger}
           >
             <div className={styles.extrasGrid}>
               {extraFields.map(([name, label]) => (
@@ -664,37 +1009,96 @@ function GuidedPhone({ sample }) {
 
         <section className={styles.sharesBlock} aria-label="Shares">
           <h5>Who pays what</h5>
-          <ShareList draft={draft} />
+          {result.shares.size > 0 && (
+            <p className={styles.sharesHint}>
+              Tap a name to see how it adds up.
+            </p>
+          )}
+          <ShareBreakdown result={result} payerId={details.payerId} />
         </section>
       </div>
-      <div className={cn(styles.confirmBar, styles.guidedConfirm)}>
-        <p
-          aria-live="polite"
-          className={cn(
-            styles.match,
-            result.good ? styles.matchGood : styles.matchWarn,
-          )}
-        >
-          <span aria-hidden="true">{result.good ? "✓" : "!"}</span>
-          {result.message}
-        </p>
-        <div>
-          <span>Total</span>
-          <strong>
-            <AnimatedMoney
-              amountMinor={result.totalMinor}
-              currency={CURRENCY}
-            />
-          </strong>
+      <p role="status" className={styles.srOnly}>
+        {removed &&
+          `${removed.item.name.trim() || "Item"} removed. Undo is available.`}
+      </p>
+      {selecting ? (
+        <div className={cn(styles.confirmBar, styles.guidedConfirm)}>
+          {undo}
+          <span className={styles.selectCount} aria-live="polite">
+            {selected.length
+              ? `${selected.length} selected`
+              : "Tap items to select them"}
+          </span>
+          <DesignButton disabled={!selected.length} onClick={openBatch}>
+            Choose people
+          </DesignButton>
         </div>
-        <DesignButton
-          icon="check"
-          disabled={!result.ready}
-          onClick={() => setConfirmed(true)}
+      ) : (
+        <div
+          className={cn(styles.confirmBar, styles.guidedConfirm)}
+          data-compact={keyboardOpen || undefined}
         >
-          Add expense
-        </DesignButton>
-      </div>
+          {undo}
+          <div aria-live="polite" className={styles.status}>
+            {result.target ? (
+              <button
+                type="button"
+                className={cn(
+                  styles.match,
+                  styles.matchWarn,
+                  styles.statusButton,
+                )}
+                onClick={() => goTo(result.target)}
+              >
+                <span aria-hidden="true">!</span>
+                <span className={styles.statusText}>{result.message}</span>
+                <span className={styles.statusShow}>Show</span>
+              </button>
+            ) : (
+              <p className={cn(styles.match, styles.matchGood)}>
+                <span aria-hidden="true">✓</span>
+                {result.message}
+              </p>
+            )}
+          </div>
+          <div className={styles.barTotal}>
+            <span>Total</span>
+            <strong>
+              <AnimatedMoney
+                amountMinor={result.totalMinor}
+                currency={CURRENCY}
+              />
+            </strong>
+          </div>
+          <DesignButton icon="check" disabled={!result.ready} onClick={submit}>
+            Add expense
+          </DesignButton>
+        </div>
+      )}
+      {sheet.type === "assign" && sheetItems.length > 0 && (
+        <AssignSheet
+          open={sheet.open}
+          onOpenChange={(open) => !open && closeSheet()}
+          onCloseAutoFocus={handleSheetClosed}
+          itemNames={sheetItems.map((item) => item.name || "New item")}
+          peopleIds={
+            sheetItems.length > 1 ? sheet.peopleIds : sheetItems[0].peopleIds
+          }
+          onChange={changeSheetPeople}
+          onDone={finishAssign}
+        />
+      )}
+      {sheet.type === "mismatch" && (
+        <MismatchSheet
+          open={sheet.open}
+          onOpenChange={(open) => !open && closeSheet()}
+          onCloseAutoFocus={handleSheetClosed}
+          mismatch={sheet.mismatch}
+          custom={method === "custom"}
+          onFix={fixMismatch}
+          onAccept={() => closeSheet(() => setConfirmed(true))}
+        />
+      )}
     </>
   );
 }

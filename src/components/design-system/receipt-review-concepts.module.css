@@ -1129,12 +1129,407 @@ button.detailChip::after {
 .guidedConfirm {
   flex-wrap: wrap;
   padding-top: 26px;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--ds-canvas) 18px);
   backdrop-filter: none;
 }
-.guidedConfirm > p {
+
+.paperTools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.revealTarget,
+.foldTrigger {
+  /* Clears the studio's floating section links, three rows tall on phones. */
+  scroll-margin-top: 176px;
+}
+.addLine[hidden] {
+  display: none;
+}
+.paperRow .checkBadge,
+.pickLine .checkBadge,
+.paperRow strong,
+.pickLine strong {
+  flex: none;
+  white-space: nowrap;
+}
+.guidedEditor .editorActions > button {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+@container (max-width: 340px) {
+  .guidedEditor .lineGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guidedEditor .lineGrid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+.guidedEditor:focus {
+  outline: none;
+}
+.sharedBy {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  border: 0;
+  padding: 0 12px 0 0;
+  background: none;
+  color: var(--ds-brand-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sharedBy .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.sharedBy .avatarStack > span + span {
+  margin-left: -4px;
+}
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+.looksRight {
+  min-height: 44px;
+  border: 1px solid #b9d3c3;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: #f0f7f2;
+  color: #23614d;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.editCue {
+  flex: none;
+  transform: translateY(2px);
+  color: var(--ds-brand-ink);
+}
+.sharedByEmpty {
+  color: #8e5231;
+}
+.guidedEditor .sharedBy {
+  min-height: 48px;
+  justify-self: stretch;
+  border: 1px solid #b4aaba;
+  border-radius: var(--ds-control-radius);
+  padding: 0 14px;
+}
+.guidedEditor .sharedBy > :last-child {
+  margin-left: auto;
+}
+.tick {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #b4aaba;
+  border-radius: 50%;
+  background: var(--ds-surface);
+  color: transparent;
+}
+[aria-checked="true"] > .tick,
+[aria-checked="mixed"] > .tick {
+  border-color: var(--ds-brand);
+  background: var(--ds-brand);
+  color: var(--ds-brand-text);
+}
+.pickLine {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid #eeebf2;
+  padding: 8px 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pickText {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.pickText .paperLine {
+  min-height: 0;
+  padding: 0;
+}
+.pickText small {
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+.guidedConfirm .status {
+  grid-template-columns: minmax(0, 1fr);
   flex-basis: 100%;
+  min-width: 0;
+}
+.status > p {
+  min-height: 44px;
   line-height: 1.4;
+}
+.statusButton {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #e5b795;
+  border-radius: 16px;
+  padding: 6px 12px;
+  background: #fdf5ef;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.match > .statusText,
+.match > .statusShow {
+  display: block;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  font-size: 12px;
+}
+.match > .statusText {
+  min-width: 0;
+  flex: 1;
+}
+.match > .statusShow {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.selectCount {
+  color: var(--ds-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The keyboard is up: one short row, with adding left for afterwards. */
+.guidedConfirm[data-compact] {
+  flex-wrap: nowrap;
+  padding-block: 18px 6px;
+}
+.guidedConfirm[data-compact] .status {
+  flex: 1;
+}
+.guidedConfirm[data-compact] .statusText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guidedConfirm[data-compact] > button,
+.guidedConfirm[data-compact] .barTotal > span {
+  display: none;
+}
+
+/* Floats over the bar's top edge, so it never moves the buttons beneath. */
+.confirmBar > .undo {
+  position: absolute;
+  right: 18px;
+  bottom: calc(100% - 10px);
+  left: 18px;
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 4px 6px 4px 18px;
+  background: var(--ds-text);
+  color: #fff;
+  box-shadow: 0 10px 24px -12px #21132f80;
+  font-size: 14px;
+}
+.undo p {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+.undo p > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo button {
+  min-width: 72px;
+  min-height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #e3ccf5;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.undo button:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
+}
+
+/* Share breakdown */
+.sharesHint {
+  margin: -4px 0 6px;
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+.breakdownList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.breakdownList > li + li {
+  border-top: 1px solid var(--ds-line);
+}
+.breakdownRow {
+  display: grid;
+  width: 100%;
+  min-height: 62px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 12px 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+button.breakdownRow {
+  cursor: pointer;
+}
+.breakdownRow small,
+.breakdown small {
+  display: block;
+  color: var(--ds-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.breakdownRow strong {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.breakdownRow[data-state="open"] .foldChevron {
+  transform: none;
+}
+.breakdown {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 2px 30px 18px 48px;
+  font-size: 13px;
+}
+.breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.breakdown dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.breakdown dd {
+  flex: none;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sheets */
+.sheetBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--ds-panel-padding) var(--ds-row-padding);
+}
+.sheetPeople {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sheetPeople li {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  border-top: 1px solid var(--ds-line);
+}
+.sheetPerson {
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 8px 4px;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.sheetPerson > span:nth-last-child(2) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.sheetEveryone {
+  width: 100%;
+  font-weight: 600;
+}
+.sheetOnly {
+  min-width: 64px;
+  border: 0;
+  background: none;
+  color: var(--ds-brand-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sheetBody button:focus-visible {
+  outline: 2px solid var(--ds-brand-ink);
+  outline-offset: -3px;
+}
+.sheetFooter {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  border-top: 1px solid var(--ds-line);
+  padding: var(--ds-row-padding) var(--ds-panel-padding)
+    max(var(--ds-row-padding), env(safe-area-inset-bottom));
+}
+.sheetAmounts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.sheetAmounts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheetAmounts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Confirmed */
