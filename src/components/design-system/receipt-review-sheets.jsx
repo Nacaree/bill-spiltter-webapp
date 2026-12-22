@@ -8,7 +8,7 @@ import styles from "./receipt-review-concepts.module.css";
 
 const everyone = people.map((person) => person.id);
 
-export function Tick({ mixed = false }) {
+function Tick({ mixed = false }) {
   return (
     <span className={styles.tick} aria-hidden="true">
       <svg
@@ -27,17 +27,16 @@ export function Tick({ mixed = false }) {
   );
 }
 
-/** Large, thumb-reachable name rows for one item or a batch of items. */
+/** Large, thumb-reachable name rows; the item updates as you tap. */
 export function AssignSheet({
   open,
   onOpenChange,
   onCloseAutoFocus,
-  itemNames,
+  itemName,
   peopleIds,
   onChange,
   onDone,
 }) {
-  const batch = itemNames.length > 1;
   const all = peopleIds.length === everyone.length;
   const mixed = !all && peopleIds.length > 0;
   return (
@@ -45,11 +44,9 @@ export function AssignSheet({
       open={open}
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
-      closeLabel={batch ? "Close without changes" : "Close"}
-      title={
-        batch ? `Who shared these ${itemNames.length} items?` : "Who shared it?"
-      }
-      description={itemNames.join(", ")}
+      closeLabel="Close"
+      title="Who shared it?"
+      description={itemName}
     >
       <div className={styles.sheetBody}>
         <button
@@ -99,11 +96,7 @@ export function AssignSheet({
       </div>
       <div className={styles.sheetFooter}>
         <DesignButton disabled={!peopleIds.length} onClick={onDone}>
-          {!peopleIds.length
-            ? "Choose at least one person"
-            : batch
-              ? `Apply to ${itemNames.length} items`
-              : "Done"}
+          {peopleIds.length ? "Done" : "Choose at least one person"}
         </DesignButton>
       </div>
     </DialogPanel>

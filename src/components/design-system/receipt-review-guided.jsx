@@ -24,7 +24,7 @@ import {
   personById,
   PhoneHeader,
 } from "./receipt-review-parts";
-import { AssignSheet, MismatchSheet, Tick } from "./receipt-review-sheets";
+import { AssignSheet, MismatchSheet } from "./receipt-review-sheets";
 import { ShareBreakdown } from "./receipt-review-shares";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
@@ -501,7 +501,6 @@ function GuidedPhone({ sample }) {
     () => review(startingDraft(sample)).extrasNeedCheck,
   );
   const [removed, setRemoved] = useState(null); // { item, index } until undone
-  const [selected, setSelected] = useState(null); // item ids, or null when off
   // Contents outlive `open`, so a closing sheet doesn't change mid-animation.
   const [sheet, setSheet] = useState({ open: false, type: null });
   const keyboardOpen = useKeyboardOpen();
@@ -509,7 +508,6 @@ function GuidedPhone({ sample }) {
   const sheetTrigger = useRef(null);
   const detailsTrigger = useRef(null);
   const extrasTrigger = useRef(null);
-  const selectButton = useRef(null);
   const itemNodes = useRef(new Map());
   const photoId = useId();
   const addButton = useRef(null);
@@ -560,7 +558,6 @@ function GuidedPhone({ sample }) {
     });
   }
   function goTo(target) {
-    setSelected(null);
     if (target.type === "item" || target.type === "people") {
       if (target.type === "item") setEditing(target.id);
       else {
@@ -581,38 +578,7 @@ function GuidedPhone({ sample }) {
 
   function openAssign(item, trigger) {
     sheetTrigger.current = trigger;
-    setSheet({ open: true, type: "assign", itemIds: [item.id] });
-  }
-  function openBatch(event) {
-    sheetTrigger.current = event.currentTarget;
-    // Start empty: picking two names is quicker than clearing everyone else.
-    setSheet({
-      open: true,
-      type: "assign",
-      itemIds: selected,
-      peopleIds: [],
-    });
-  }
-  function changeSheetPeople(peopleIds) {
-    // One item updates as you tap; a batch waits for Apply.
-    if (sheet.itemIds.length === 1) updateItem(sheet.itemIds[0], { peopleIds });
-    else setSheet((now) => ({ ...now, peopleIds }));
-  }
-  function finishAssign() {
-    if (sheet.itemIds.length > 1)
-      setState((now) => ({
-        ...now,
-        items: now.items.map((item) =>
-          sheet.itemIds.includes(item.id)
-            ? { ...item, peopleIds: sheet.peopleIds }
-            : item,
-        ),
-      }));
-    if (selected) {
-      setSelected(null);
-      sheetTrigger.current = null;
-    }
-    closeSheet();
+    setSheet({ open: true, type: "assign", itemId: item.id });
   }
   function closeSheet(next = null) {
     afterSheet.current = next;
@@ -626,7 +592,7 @@ function GuidedPhone({ sample }) {
     if (next) return next();
     const target = sheetTrigger.current?.isConnected
       ? sheetTrigger.current
-      : selectButton.current;
+      : addButton.current;
     target?.focus({ preventScroll: true });
   }
   function submit(event) {
@@ -689,7 +655,6 @@ function GuidedPhone({ sample }) {
     const { item, index } = removed;
     setState((now) => ({ ...now, items: now.items.toSpliced(index, 0, item) }));
     setRemoved(null);
-    setSelected(null);
     requestAnimationFrame(() => lines.current.get(item.id)?.focus());
   }
   function changeMethod(next) {
@@ -718,7 +683,6 @@ function GuidedPhone({ sample }) {
     );
 
   const { amounts } = result;
-  const selecting = selected !== null;
   const undo = removed && (
     <UndoRemoval
       key={removed.item.id}
@@ -727,9 +691,7 @@ function GuidedPhone({ sample }) {
       onExpire={() => setRemoved(null)}
     />
   );
-  const sheetItems = (sheet.itemIds ?? [])
-    .map((id) => state.items.find((item) => item.id === id))
-    .filter(Boolean);
+  const sheetItem = state.items.find((item) => item.id === sheet.itemId);
   const extrasSummary = [
     amounts.tax > 0 && `${money(amounts.tax)} tax`,
     amounts.service > 0 && `${money(amounts.service)} service`,
@@ -790,30 +752,15 @@ function GuidedPhone({ sample }) {
         <div className={styles.paper}>
           <div className={styles.paperHead}>
             <strong>ITEMS</strong>
-            <div className={styles.paperTools}>
-              <button
-                type="button"
-                className={styles.photoToggle}
-                aria-expanded={photoOpen}
-                aria-controls={photoId}
-                onClick={() => setPhotoOpen((open) => !open)}
-              >
-                {photoOpen ? "Hide receipt photo" : "View receipt photo"}
-              </button>
-              {(selecting || state.items.length > 1) && (
-                <button
-                  ref={selectButton}
-                  type="button"
-                  className={styles.photoToggle}
-                  onClick={() => {
-                    setEditing(null);
-                    setSelected(selecting ? null : []);
-                  }}
-                >
-                  {selecting ? "Cancel selection" : "Select items"}
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              className={styles.photoToggle}
+              aria-expanded={photoOpen}
+              aria-controls={photoId}
+              onClick={() => setPhotoOpen((open) => !open)}
+            >
+              {photoOpen ? "Hide receipt photo" : "View receipt photo"}
+            </button>
             <div id={photoId} hidden={!photoOpen}>
               <Image
                 src={receiptPhotoExample}
@@ -825,7 +772,6 @@ function GuidedPhone({ sample }) {
           </div>
           <ul className={styles.paperItems}>
             {result.rows.map((item) => {
-              const picked = selecting && selected.includes(item.id);
               const line = (
                 <>
                   <span>
@@ -848,7 +794,7 @@ function GuidedPhone({ sample }) {
                   }}
                   className={cn(
                     styles.revealTarget,
-                    editing !== item.id && !selecting && styles.paperRow,
+                    editing !== item.id && styles.paperRow,
                   )}
                 >
                   {editing === item.id ? (
@@ -860,26 +806,6 @@ function GuidedPhone({ sample }) {
                       onRemove={() => removeItem(item.id)}
                       onDone={() => finishItem(item.id)}
                     />
-                  ) : selecting ? (
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={picked}
-                      className={styles.pickLine}
-                      onClick={() =>
-                        setSelected((now) =>
-                          picked
-                            ? now.filter((id) => id !== item.id)
-                            : [...now, item.id],
-                        )
-                      }
-                    >
-                      <Tick />
-                      <span className={styles.pickText}>
-                        <span className={styles.paperLine}>{line}</span>
-                        <small>{sharedByLabel(item.peopleIds)}</small>
-                      </span>
-                    </button>
                   ) : (
                     <>
                       <button
@@ -933,7 +859,6 @@ function GuidedPhone({ sample }) {
           <button
             ref={addButton}
             type="button"
-            hidden={selecting}
             className={styles.addLine}
             onClick={addItem}
           >
@@ -1021,71 +946,55 @@ function GuidedPhone({ sample }) {
         {removed &&
           `${removed.item.name.trim() || "Item"} removed. Undo is available.`}
       </p>
-      {selecting ? (
-        <div className={cn(styles.confirmBar, styles.guidedConfirm)}>
-          {undo}
-          <span className={styles.selectCount} aria-live="polite">
-            {selected.length
-              ? `${selected.length} selected`
-              : "Tap items to select them"}
-          </span>
-          <DesignButton disabled={!selected.length} onClick={openBatch}>
-            Choose people
-          </DesignButton>
+      <div
+        className={cn(styles.confirmBar, styles.guidedConfirm)}
+        data-compact={keyboardOpen || undefined}
+      >
+        {undo}
+        <div aria-live="polite" className={styles.status}>
+          {result.target ? (
+            <button
+              type="button"
+              className={cn(
+                styles.match,
+                styles.matchWarn,
+                styles.statusButton,
+              )}
+              onClick={() => goTo(result.target)}
+            >
+              <span aria-hidden="true">!</span>
+              <span className={styles.statusText}>{result.message}</span>
+              <span className={styles.statusShow}>Show</span>
+            </button>
+          ) : (
+            <p className={cn(styles.match, styles.matchGood)}>
+              <span aria-hidden="true">✓</span>
+              {result.message}
+            </p>
+          )}
         </div>
-      ) : (
-        <div
-          className={cn(styles.confirmBar, styles.guidedConfirm)}
-          data-compact={keyboardOpen || undefined}
-        >
-          {undo}
-          <div aria-live="polite" className={styles.status}>
-            {result.target ? (
-              <button
-                type="button"
-                className={cn(
-                  styles.match,
-                  styles.matchWarn,
-                  styles.statusButton,
-                )}
-                onClick={() => goTo(result.target)}
-              >
-                <span aria-hidden="true">!</span>
-                <span className={styles.statusText}>{result.message}</span>
-                <span className={styles.statusShow}>Show</span>
-              </button>
-            ) : (
-              <p className={cn(styles.match, styles.matchGood)}>
-                <span aria-hidden="true">✓</span>
-                {result.message}
-              </p>
-            )}
-          </div>
-          <div className={styles.barTotal}>
-            <span>Total</span>
-            <strong>
-              <AnimatedMoney
-                amountMinor={result.totalMinor}
-                currency={CURRENCY}
-              />
-            </strong>
-          </div>
-          <DesignButton icon="check" disabled={!result.ready} onClick={submit}>
-            Add expense
-          </DesignButton>
+        <div className={styles.barTotal}>
+          <span>Total</span>
+          <strong>
+            <AnimatedMoney
+              amountMinor={result.totalMinor}
+              currency={CURRENCY}
+            />
+          </strong>
         </div>
-      )}
-      {sheet.type === "assign" && sheetItems.length > 0 && (
+        <DesignButton icon="check" disabled={!result.ready} onClick={submit}>
+          Add expense
+        </DesignButton>
+      </div>
+      {sheet.type === "assign" && sheetItem && (
         <AssignSheet
           open={sheet.open}
           onOpenChange={(open) => !open && closeSheet()}
           onCloseAutoFocus={handleSheetClosed}
-          itemNames={sheetItems.map((item) => item.name || "New item")}
-          peopleIds={
-            sheetItems.length > 1 ? sheet.peopleIds : sheetItems[0].peopleIds
-          }
-          onChange={changeSheetPeople}
-          onDone={finishAssign}
+          itemName={sheetItem.name || "New item"}
+          peopleIds={sheetItem.peopleIds}
+          onChange={(peopleIds) => updateItem(sheetItem.id, { peopleIds })}
+          onDone={() => closeSheet()}
         />
       )}
       {sheet.type === "mismatch" && (

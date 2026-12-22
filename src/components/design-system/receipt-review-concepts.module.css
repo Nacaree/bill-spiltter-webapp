@@ -1134,23 +1134,13 @@ button.detailChip::after {
   backdrop-filter: none;
 }
 
-.paperTools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
 .revealTarget,
 .foldTrigger {
   /* Clears the studio's floating section links, three rows tall on phones. */
   scroll-margin-top: 176px;
 }
-.addLine[hidden] {
-  display: none;
-}
 .paperRow .checkBadge,
-.pickLine .checkBadge,
-.paperRow strong,
-.pickLine strong {
+.paperRow strong {
   flex: none;
   white-space: nowrap;
 }
@@ -1246,34 +1236,6 @@ button.detailChip::after {
   background: var(--ds-brand);
   color: var(--ds-brand-text);
 }
-.pickLine {
-  display: flex;
-  width: 100%;
-  min-height: 64px;
-  align-items: center;
-  gap: 12px;
-  border: 0;
-  border-bottom: 1px solid #eeebf2;
-  padding: 8px 0;
-  background: none;
-  color: var(--ds-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pickText {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-}
-.pickText .paperLine {
-  min-height: 0;
-  padding: 0;
-}
-.pickText small {
-  color: var(--ds-muted);
-  font-size: 12px;
-}
 .guidedConfirm .status {
   grid-template-columns: minmax(0, 1fr);
   flex-basis: 100%;
@@ -1313,11 +1275,6 @@ button.detailChip::after {
 .match > .statusShow {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.selectCount {
-  color: var(--ds-text);
-  font-size: 13px;
-  font-weight: 600;
 }
 /* The keyboard is up: one short row, with adding left for afterwards. */
 .guidedConfirm[data-compact] {

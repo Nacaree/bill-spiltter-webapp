@@ -45,30 +45,17 @@ it("assigns one item to one person and returns focus", async () => {
   expect(button(/^Iced tea shared by: Everyone/)).toBeVisible();
 });
 
-it("applies people to several items only when confirmed", async () => {
+it("needs at least one person, then shares the item between those chosen", async () => {
   render(<GuidedReview />);
-  const pickTwo = () => {
-    fireEvent.click(button("Select items"));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Fish amok/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Iced tea/ }));
-    fireEvent.click(button("Choose people"));
-  };
-  pickTwo();
+  fireEvent.click(button(/^Fish amok shared by/));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Everyone" }));
   expect(button("Choose at least one person")).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox", { name: "Sokha" }));
-  fireEvent.click(button("Close without changes"));
-  await sheetClosed();
-  fireEvent.click(button("Cancel selection"));
-  expect(button(/^Fish amok shared by: Everyone/)).toBeVisible();
-
-  pickTwo();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Sokha" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Mali" }));
-  fireEvent.click(button("Apply to 2 items"));
+  fireEvent.click(button("Done"));
   await sheetClosed();
   expect(button(/^Fish amok shared by: Sokha & Mali/)).toBeVisible();
-  expect(button(/^Iced tea shared by: Sokha & Mali/)).toBeVisible();
-  expect(button(/^Morning glory shared by: Everyone/)).toBeVisible();
+  expect(button(/^Iced tea shared by: Everyone/)).toBeVisible();
 });
 
 it("opens the people sheet from the unassigned warning", async () => {
