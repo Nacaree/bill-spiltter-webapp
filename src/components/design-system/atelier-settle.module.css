@@ -15,10 +15,14 @@
 }
 .stage {
   position: relative;
+  max-width: 440px;
+  margin-inline: auto;
   container-type: inline-size;
 }
 /* Drawing units. Each sculpture sets its own height. */
 .piece {
+  /* A page with its own bars says how much of the window they cover. */
+  scroll-margin-top: var(--screen-head, 0px);
   --unit: calc(100cqw / 360);
   position: relative;
   touch-action: pan-y;
@@ -157,6 +161,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A long name gives way before its neighbours do. */
+.orbits ~ .disc .tag strong {
+  max-width: calc(112 * var(--unit));
+  margin: -4px -8px;
+  overflow: hidden;
+  padding: 4px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.piece[data-crowd] .orbits ~ .disc .tag strong {
+  max-width: calc(76 * var(--unit));
+}
+
 /* Room to tap, however small the disc. */
 .disc::before {
   position: absolute;
@@ -174,6 +191,19 @@
 }
 .piece[data-crowd] .tag > span {
   font-size: clamp(9.5px, calc(11 * var(--unit)), 11px);
+}
+/* Too many to name at once, so only the one that matters says who it is. */
+.piece[data-throng] .enamel {
+  font-size: 10px;
+}
+.piece[data-throng] .disc[aria-pressed="true"] {
+  z-index: 1;
+}
+.piece[data-throng] .disc:not([aria-pressed="true"]) .tag {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @media (hover: hover) {
   .disc {
@@ -249,7 +279,9 @@
     0 0 8px var(--room);
 }
 /* With threads everywhere, names get a plate and the headline says the rest. */
+.stage[data-gathering] .orbits ~ .disc .tag strong,
 .stage[data-gathering] .tag strong {
+  margin: 0;
   border-radius: 10px;
   padding: 1px 8px;
   background: color-mix(in srgb, var(--room) 82%, transparent);
@@ -382,9 +414,9 @@
   display: grid;
   min-height: 268px;
   align-content: start;
-  padding: 18px 20px 26px;
+  padding: 18px var(--screen-gutter, 20px) 26px;
 }
-.atelier h5 {
+.title {
   font-size: 15px;
   font-weight: 600;
 }
@@ -403,11 +435,14 @@
   line-height: 1.55;
   text-wrap: pretty;
 }
-.label > h5:has(+ .story) {
+.label > .title:has(+ .story) {
   font-size: 34px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.045em;
+}
+.counterweight .action {
+  scroll-margin-bottom: calc(var(--screen-foot, 0px) + 16px);
 }
 .counterweight {
   display: grid;
@@ -540,8 +575,11 @@
   color: var(--chalk);
   background: transparent;
 }
-.label > .quiet {
+.label > .quiet,
+.label > .action {
   margin-top: 20px;
+}
+.label > .quiet {
   background: #ffffff1a;
 }
 .action:active,
@@ -592,10 +630,10 @@
   opacity: 0.7;
   cursor: default;
 }
-.verdict h5 {
+.verdict .title {
   text-wrap: balance;
 }
-.verdict > h5:has(+ .story) {
+.verdict > .title:has(+ .story) {
   font-size: 32px;
   font-weight: 700;
   line-height: 1.1;

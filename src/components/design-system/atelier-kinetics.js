@@ -14,6 +14,7 @@ import { useDesignReducedMotion } from "./use-design-reduced-motion";
  *   pull(point)          what would still be owed if left here (optional)
  *   landed()             who a spin just stopped on, once, or null (optional)
  *
+ * It rests offscreen, in hidden tabs, and whenever `playing` is false.
  * React paints the first frame; after that the loop owns every moving part.
  */
 export const DRAWING_WIDTH = 360;
@@ -33,7 +34,16 @@ function paint(stage, frame) {
   }
 }
 
-export function useKinetics({ create, nets, scale, canPull, onPull, onLand }) {
+export function useKinetics({
+  create,
+  nets,
+  scale,
+  canPull,
+  onPull,
+  onPulled,
+  onLand,
+  playing = true,
+}) {
   const stage = useRef(null);
   const [piece] = useState(() => create(nets, scale));
   const [first] = useState(() => piece.frame());
@@ -74,7 +84,7 @@ export function useKinetics({ create, nets, scale, canPull, onPull, onLand }) {
     function update() {
       cancelAnimationFrame(frame);
       last = undefined;
-      const running = inView && !document.hidden;
+      const running = playing && inView && !document.hidden;
       if (running) frame = requestAnimationFrame(tick);
       node.dataset.motion = running ? "running" : "paused";
     }
@@ -90,7 +100,7 @@ export function useKinetics({ create, nets, scale, canPull, onPull, onLand }) {
       document.removeEventListener("visibilitychange", update);
       delete node.dataset.motion;
     };
-  }, [piece, still]);
+  }, [piece, still, playing]);
 
   function pointOf(event) {
     const box = stage.current.getBoundingClientRect();
@@ -101,7 +111,11 @@ export function useKinetics({ create, nets, scale, canPull, onPull, onLand }) {
     };
   }
   function letGo() {
-    if (gesture.current?.moving) piece.release?.();
+    const held = gesture.current;
+    if (held?.down && held.moving) {
+      piece.release?.();
+      if (held.pulling) onPulled?.();
+    }
     // `moving` is kept so the click that ends a drag can be told apart.
     if (gesture.current) gesture.current.down = false;
   }

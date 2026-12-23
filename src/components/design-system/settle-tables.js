@@ -46,4 +46,3 @@ export const tables = Object.fromEntries(
 
 export const personById = (id) => guests.find((person) => person.id === id);
 export const nameOf = (id) => personById(id).display_name;
-export const seatOf = (id) => guests.findIndex((person) => person.id === id);

@@ -5,7 +5,7 @@
 
 ## Task
 
-Settle (Dec 23): user selected **Atelier Orbit** in `/design-system#settle-screen`. Studio only with sample data; next is bringing it into Screen 2. Details in HANDOFF.
+Settle (Dec 23): **Atelier Orbit** is chosen and now runs Screen 2’s Settle tab (branch `feat/settle-orbit-screen-2`, local sample data). Next is the real bill page, where the promise needs somewhere to be saved. Details in HANDOFF.
 Receipt scanning: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
 Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
 Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal. Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.

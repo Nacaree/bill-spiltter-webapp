@@ -19,14 +19,19 @@ import styles from "./atelier-settle.module.css";
  * Every payment ties a thread between two friends. Once the money is done the
  * whole table is strung together, and a spin decides whose round is next.
  */
-const HEIGHT = 396;
 const HUB = { x: DRAWING_WIDTH / 2, y: 188 };
 
 function dimensions(count) {
   if (count <= 3) return { home: 82, far: 132, radius: 27 };
   if (count <= 5) return { home: 92, far: 134, radius: 22 };
-  return { home: 104, far: 138, radius: 17 };
+  if (count <= 8) return { home: 104, far: 138, radius: 17 };
+  // Past that the discs share what room there is.
+  const radius = Math.min(14, Math.floor((Math.PI * 108) / count) - 2);
+  return { home: 108, far: 142, radius };
 }
+
+// One or three people never rest at the foot of the ring, so it needs less room.
+const heightOf = (count) => (count === 1 || count === 3 ? 352 : 396);
 
 /** Every pair at the table, as "low-high" seat numbers. */
 export const pairsOf = (count) =>
@@ -217,16 +222,26 @@ export function AtelierOrbit({
   inert,
   canPull,
   onPull,
+  onPulled,
   bonds,
+  hostId,
   spins,
   onLand,
+  playing,
 }) {
   const { stage, piece, first, handlers, still } = useKinetics({
-    create: createOrbit,
+    create(nets, scale) {
+      const orbit = createOrbit(nets, scale);
+      // Whoever got the next round is still at the top when you come back.
+      if (hostId) orbit.turnTo(people.findIndex(({ id }) => id === hostId));
+      return orbit;
+    },
+    playing,
     nets: people.map((person) => person.netMinor),
     scale,
     canPull: (index) => index >= 0 && canPull(people[index].id),
     onPull: (index, leftMinor) => onPull(people[index].id, leftMinor),
+    onPulled,
     onLand: (index) => onLand(people[index].id),
   });
   const tied = bonds.join();
@@ -246,18 +261,20 @@ export function AtelierOrbit({
   }, [spins]);
 
   const { home, radius } = dimensions(people.length);
+  const height = heightOf(people.length);
   const top = HUB.y - home - radius - 12;
   return (
     <div
       ref={stage}
       className={styles.piece}
       data-crowd={people.length > 5 || undefined}
-      style={{ aspectRatio: `${DRAWING_WIDTH} / ${HEIGHT}` }}
+      data-throng={people.length > 8 || undefined}
+      style={{ aspectRatio: `${DRAWING_WIDTH} / ${height}` }}
       inert={inert}
       {...handlers}
     >
       <svg
-        viewBox={`0 0 ${DRAWING_WIDTH} ${HEIGHT}`}
+        viewBox={`0 0 ${DRAWING_WIDTH} ${height}`}
         className={styles.orbits}
         aria-hidden="true"
       >

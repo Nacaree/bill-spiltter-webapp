@@ -1,27 +1,34 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import QRCode from "qrcode";
 import { calculateBalances, suggestTransfers } from "@/lib/balances";
 import { cn } from "@/lib/cn";
-import { formatMoney, moneyInputValue, parseMoneyToMinor } from "@/lib/money";
+import { moneyInputValue } from "@/lib/money";
 import { DesignButton, DesignField } from "./primitives";
-import { nameOf, personById, seatOf, tables } from "./settle-tables";
+import {
+  amountProblem,
+  describeSettling,
+  money,
+  readAmount,
+  recordedText,
+} from "./settle-ledger";
+import { nameOf, personById, tables } from "./settle-tables";
+import { UndoNotice } from "./undo-notice";
 import { House } from "./icons/animate-ui/house";
 import { Wallet } from "./icons/animate-ui/wallet";
 import { ReceiptText } from "./icons/receipt-text";
 import styles from "./settle-concepts.module.css";
 
-const CURRENCY = "USD";
-export const money = (amountMinor) =>
-  formatMoney(Math.abs(amountMinor), CURRENCY);
-
-const ledger = ({ people, expenses }, settlements) =>
-  calculateBalances({ participants: people, expenses, settlements });
-
 function settleEverything(table) {
-  return suggestTransfers(ledger(table, [])).map((transfer, index) => ({
+  return suggestTransfers(
+    calculateBalances({
+      participants: table.people,
+      expenses: table.expenses,
+      settlements: [],
+    }),
+  ).map((transfer, index) => ({
     id: `settled-${index}`,
     from_participant_id: transfer.fromParticipantId,
     to_participant_id: transfer.toParticipantId,
@@ -39,26 +46,11 @@ export function useSettleDemo({ currentId, startSettled = false, size }) {
   const [notice, setNotice] = useState(null);
   const nextId = useRef(0);
 
-  const starting = ledger(table, []);
-  const balances = ledger(table, settlements);
-  const me = balances.find((person) => person.id === currentId);
-  const transfers = suggestTransfers(balances);
-  const involvesMe = (from, to) => from === currentId || to === currentId;
-  const mine = transfers
-    .filter((item) => involvesMe(item.fromParticipantId, item.toParticipantId))
-    .map((item) => {
-      const sending = item.fromParticipantId === currentId;
-      return {
-        ...item,
-        sending,
-        otherId: sending ? item.toParticipantId : item.fromParticipantId,
-      };
-    })
-    // Bill order, not largest first: a part payment must not reshuffle rows.
-    .sort((a, b) => seatOf(a.otherId) - seatOf(b.otherId));
+  const settling = describeSettling({ ...table, settlements, currentId });
+  const { mine, me } = settling;
   const paid = settlements
     .filter((item) =>
-      involvesMe(item.from_participant_id, item.to_participant_id),
+      [item.from_participant_id, item.to_participant_id].includes(currentId),
     )
     .map((item) => ({
       ...item,
@@ -68,47 +60,20 @@ export function useSettleDemo({ currentId, startSettled = false, size }) {
           : item.from_participant_id,
     }));
   const paidMinor = paid.reduce((sum, item) => sum + item.amount_minor, 0);
-  // Everyone you pay or collect from, including those already done.
-  const others = table.people
-    .map((person) => person.id)
-    .filter((id) => [...mine, ...paid].some((item) => item.otherId === id));
 
   return {
-    currentId,
-    balances,
-    me,
-    mine,
+    ...settling,
     paid,
     paidMinor,
-    others,
+    // Everyone you pay or collect from, including those already done.
+    others: table.people
+      .map((person) => person.id)
+      .filter((id) => [...mine, ...paid].some((item) => item.otherId === id)),
     totalMinor: Math.abs(me.netMinor) + paidMinor,
-    settled: mine.length === 0,
-    // Sokha can be square while Mali still owes Nary.
-    elsewhere: transfers.filter(
-      (item) => !involvesMe(item.fromParticipantId, item.toParticipantId),
-    ),
-    settlements,
-    // Before anyone paid: the largest balance, and all that was owed.
-    scale: Math.max(...starting.map((person) => Math.abs(person.netMinor))),
-    startingMinor: starting.reduce(
-      (sum, person) => sum + Math.max(0, person.netMinor),
-      0,
-    ),
-    /** What the balances would be after one more payment. */
-    after: (transfer, amountMinor) =>
-      ledger(table, [
-        ...settlements,
-        {
-          from_participant_id: transfer.fromParticipantId,
-          to_participant_id: transfer.toParticipantId,
-          amount_minor: amountMinor,
-        },
-      ]),
     notice,
     record(transfer, amountMinor) {
       nextId.current += 1;
       const id = `payment-${nextId.current}`;
-      const left = transfer.amountMinor - amountMinor;
       setSettlements((current) => [
         ...current,
         {
@@ -120,10 +85,7 @@ export function useSettleDemo({ currentId, startSettled = false, size }) {
           fresh: true,
         },
       ]);
-      setNotice({
-        id,
-        text: `${money(amountMinor)} recorded.${left ? ` ${money(left)} left.` : ""}`,
-      });
+      setNotice({ id, text: recordedText(transfer, amountMinor) });
     },
     dismiss: () => setNotice(null),
     undo() {
@@ -205,28 +167,11 @@ export function PaymentQr({ image, large = false }) {
   );
 }
 
-/** Minor units, or null while the text is not an amount yet. */
-export function readAmount(value) {
-  try {
-    return parseMoneyToMinor(value, CURRENCY, { allowZero: true });
-  } catch {
-    return null;
-  }
-}
-
-export function amountProblem(amountMinor, limitMinor) {
-  if (amountMinor === null) return "Enter an amount like 12.50.";
-  if (amountMinor === 0) return "Enter an amount above $0.00.";
-  if (amountMinor > limitMinor)
-    return `That’s more than the ${money(limitMinor)} left.`;
-  return "";
-}
-
 /** Amount and confirmation. `quiet` tucks the amount away until it is needed. */
 export function RecordForm({ demo, transfer, quiet = false, onCancel }) {
   const id = useId();
   const [value, setValue] = useState(() =>
-    moneyInputValue(transfer.amountMinor, CURRENCY),
+    moneyInputValue(transfer.amountMinor, "USD"),
   );
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(!quiet);
@@ -438,40 +383,8 @@ export function Details({ demo, qr }) {
   );
 }
 
-/** Payments between other people that are still open, in a sentence. */
-export function elsewhereText({ elsewhere }) {
-  if (elsewhere.length > 2)
-    return `${elsewhere.length} payments between the others are still open.`;
-  return elsewhere
-    .map(
-      (item) =>
-        `${nameOf(item.fromParticipantId)} still owes ${nameOf(item.toParticipantId)} ${money(item.amountMinor)}.`,
-    )
-    .join(" ");
-}
-
 export function Phone({ name, demo, night = false, children }) {
   const title = useRef(null);
-  const notice = useRef(null);
-  const noticeId = demo.notice?.id;
-  const [held, setHeld] = useState(false);
-  // The form that held focus is gone, so carry focus to its confirmation.
-  useEffect(() => {
-    if (noticeId) notice.current?.focus({ preventScroll: true });
-  }, [noticeId]);
-
-  // Undo steps aside after a while, but never while someone is on it.
-  const dismiss = useEffectEvent(() => {
-    if (notice.current?.contains(document.activeElement))
-      title.current?.focus({ preventScroll: true });
-    demo.dismiss();
-  });
-  useEffect(() => {
-    if (!noticeId || held) return;
-    const timer = setTimeout(() => dismiss(), 8000);
-    return () => clearTimeout(timer);
-  }, [noticeId, held]);
-
   return (
     <section
       className={styles.phone}
@@ -486,29 +399,15 @@ export function Phone({ name, demo, night = false, children }) {
       </header>
       <div className={styles.body}>{children}</div>
       {demo.notice && (
-        <div
-          ref={notice}
-          tabIndex={-1}
-          role="status"
+        <UndoNotice
+          key={demo.notice.id}
           className={styles.notice}
-          key={noticeId}
-          onPointerEnter={() => setHeld(true)}
-          onPointerLeave={() => setHeld(false)}
+          onUndo={demo.undo}
+          onDismiss={demo.dismiss}
+          returnFocusRef={title}
         >
           <span>{demo.notice.text}</span>
-          <button
-            type="button"
-            onFocus={() => setHeld(true)}
-            onBlur={() => setHeld(false)}
-            onClick={() => {
-              setHeld(false);
-              demo.undo();
-              title.current?.focus({ preventScroll: true });
-            }}
-          >
-            Undo
-          </button>
-        </div>
+        </UndoNotice>
       )}
       <div className={styles.navigation} aria-hidden="true">
         {[

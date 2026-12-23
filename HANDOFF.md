@@ -8,13 +8,41 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Atelier Orbit in Screen 2 — Dec 23
+
+Screen 2's Settle tab is now Atelier Orbit, on branch
+`feat/settle-orbit-screen-2` (built on `feat/settle-screen-design`). Session-local
+sample data as before; `/b/[shareToken]` and its server actions are unchanged.
+
+- `settle-ledger.js` works out one person's view of any bill (`describeSettling`).
+  The studio and Screen 2 share it and `AtelierSettle`. Colours follow seat order.
+- Payments are recorded on the ring. The separate pay page, its optional note and
+  the always-open history/balance lists are gone; **What got paid** folds open
+  under the ring for the whole group. Old `#pay-…` links open Settle.
+- Undo lasts eight seconds, also removes the activity entry, and sits at the top
+  on Settle so it never covers the next payment's button.
+- A kept promise belongs to the bill: it survives tab and viewer changes and adds
+  "Owes everyone a dinner" to Recent activity. Recording another payment clears it.
+- The QR on Settle and **Manage payment QR** are the same one.
+- New bills say "Nothing to settle yet."; one-person bills say "Just you so far."
+  Past eight people only the selected disc is named. Long names are shortened.
+- The app frame goes dark on Settle (`data-night`); drawers stay light. The ring
+  rests behind drawers. After a pull, the Record button scrolls into view.
+
+Checks: `screen2-settle.spec.js` (7 tests) passes in Chromium, WebKit and iPhone
+emulation. 478 unit tests, lint, format and a production build pass.
+The full studio suite has one failure that is also on main (the old Clear filters
+button, below). `screen2-forms.spec.js:327` can also miss its animation window on
+a busy computer; it fails the same way on untouched main.
+No real-phone or screen-reader check yet.
+
 ## Settle screen direction — Dec 23
 
 The user selected **Atelier Orbit** as the Settle screen. It leads the studio's
 new **Settle screen** section (`/design-system#settle-screen`) with five other
 directions kept for comparison: Atelier Mobile, Atelier Glass, Balance first,
 Payment slips and One at a time. Studio only: sample data, nothing saved or
-uploaded. Screen 2 and the real bill page are unchanged; integration is next.
+uploaded. Now also in Screen 2 (above); the real bill page is unchanged.
 
 - The brass ring is home, where everyone is even. Debt pushes people out along
   their arm; pulling them in, the slider or an exact amount records a payment.

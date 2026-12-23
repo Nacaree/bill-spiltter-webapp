@@ -1,21 +1,31 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { AnimatedMoney } from "@/components/ui/animated-money";
 import { MAX_IMAGE_BYTES } from "@/lib/image-upload";
+import { pairsOf } from "./atelier-orbit";
 import {
   amountProblem,
   elsewhereText,
   money,
+  nameIn,
   readAmount,
-} from "./settle-parts";
-import { pairsOf } from "./atelier-orbit";
-import { nameOf, personById } from "./settle-tables";
+} from "./settle-ledger";
 import { useDesignReducedMotion } from "./use-design-reduced-motion";
 import styles from "./atelier-settle.module.css";
 
+/** Headings follow the outline of whichever page this is on. */
+const HeadingLevel = createContext("h2");
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** One sentence on where a balance comes from, like a gallery label. */
@@ -24,11 +34,15 @@ function story(person, currentId) {
   const items = person.entries
     .filter((entry) => entry.shareMinor > 0)
     .map((entry) => entry.description);
+  if (!items.length && !person.paidMinor)
+    return `${you ? "You don’t" : "They don’t"} have a share of anything yet.`;
   // A long list would bury the amount it explains.
   if (items.length > 3) items.splice(2, Infinity, `${items.length - 2} more`);
-  const facts = [
-    `${you ? "Your" : "Their"} share of ${names.format(items)} is ${money(person.shareMinor)}.`,
-  ];
+  const facts = items.length
+    ? [
+        `${you ? "Your" : "Their"} share of ${names.format(items)} is ${money(person.shareMinor)}.`,
+      ]
+    : [];
   if (person.paidMinor)
     facts.push(
       `${you ? "You" : "They"} already paid ${money(person.paidMinor)}.`,
@@ -46,13 +60,22 @@ function story(person, currentId) {
 
 const pictureTypes = ["image/png", "image/jpeg", "image/webp"];
 
+/** A picture someone chose lives in this tab, and is let go when it is replaced. */
+export function useQrPicture(initial = "") {
+  const [picture, setPicture] = useState(initial);
+  useEffect(() => {
+    if (picture.startsWith("blob:")) return () => URL.revokeObjectURL(picture);
+  }, [picture]);
+  return [picture, setPicture];
+}
+
 /** Someone else’s QR to scan or, with `onPlace`, the frame that holds yours. */
 function HangingQr({ image, sample, onPlace, onClose }) {
   const reducedMotion = useDesignReducedMotion();
   const close = useRef(null);
   const picker = useRef(null);
   const [problem, setProblem] = useState("");
-  const own = image && image !== sample;
+  const chosen = image && image !== sample;
   useEffect(() => close.current?.focus({ preventScroll: true }), []);
 
   function place(next) {
@@ -104,11 +127,17 @@ function HangingQr({ image, sample, onPlace, onClose }) {
             <Image
               unoptimized
               src={image}
-              alt={own ? "Your payment QR" : "Sample payment QR for Nary Chan"}
+              alt={
+                !chosen
+                  ? "Sample payment QR for Nary Chan"
+                  : onPlace
+                    ? "Your payment QR"
+                    : "Payment QR for Nary Chan"
+              }
               width={176}
               height={176}
               onError={() => {
-                if (!own) return;
+                if (!chosen || !onPlace) return;
                 onPlace("");
                 setProblem("That picture wouldn’t open. Try another one.");
               }}
@@ -116,12 +145,18 @@ function HangingQr({ image, sample, onPlace, onClose }) {
           ) : (
             <span className={styles.frame} aria-hidden="true" />
           )}
-          <strong>{image ? "Nary Chan" : "Your QR goes here"}</strong>
+          <strong>
+            {image || !onPlace ? "Nary Chan" : "Your QR goes here"}
+          </strong>
           <span>
             {!image
-              ? "Save it from your bank app first"
-              : own
-                ? "What your group will scan"
+              ? onPlace
+                ? "Save it from your bank app first"
+                : "One moment…"
+              : chosen
+                ? onPlace
+                  ? "What your group will scan"
+                  : "Scan it with your bank app"
                 : "ABA · USD · Sample QR"}
           </span>
         </div>
@@ -171,7 +206,16 @@ function HangingQr({ image, sample, onPlace, onClose }) {
   );
 }
 
-function Counterweight({ transfer, draft, onDraft, onRecord, hint, children }) {
+function Counterweight({
+  transfer,
+  person,
+  recordRef,
+  draft,
+  onDraft,
+  onRecord,
+  hint,
+  children,
+}) {
   const id = useId();
   const [error, setError] = useState("");
   const amountMinor = readAmount(draft);
@@ -180,7 +224,6 @@ function Counterweight({ transfer, draft, onDraft, onRecord, hint, children }) {
   // Whole dollars along the wire; the last stop is always the exact amount.
   const stops = Math.ceil(total / 100);
   const recording = moved || total;
-  const person = personById(transfer.otherId);
 
   function change(value) {
     onDraft(value);
@@ -242,7 +285,7 @@ function Counterweight({ transfer, draft, onDraft, onRecord, hint, children }) {
             ? `${hint} Pay by bank app or cash first.`
             : `${hint} Record only what has reached you.`)}
       </p>
-      <button type="submit" className={styles.action}>
+      <button ref={recordRef} type="submit" className={styles.action}>
         {transfer.sending
           ? `I’ve paid ${money(recording)}`
           : `Record ${money(recording)}`}
@@ -252,13 +295,7 @@ function Counterweight({ transfer, draft, onDraft, onRecord, hint, children }) {
   );
 }
 
-const noRound = {
-  spins: 0,
-  spinning: false,
-  hostId: null,
-  treat: "dinner",
-  kept: false,
-};
+export const noRound = { hostId: null, treat: "dinner", kept: false };
 const treats = [
   { id: "dinner", label: "Dinner", owed: "a dinner" },
   { id: "coffee", label: "Coffee", owed: "a coffee" },
@@ -266,17 +303,9 @@ const treats = [
 ];
 
 /** After the money: everyone owes everyone one, so whose round is it? */
-function NextRound({ round, onChange, currentId, payments }) {
-  const { hostId, spinning, treat, kept } = round;
-  const mine = hostId === currentId;
+function NextRound({ round, onChange, spinning, onSpin, onKeep, host, mine }) {
+  const { hostId, treat, kept } = round;
   const chosen = treats.find((item) => item.id === treat);
-  const spin = () =>
-    onChange({
-      spins: round.spins + 1,
-      spinning: true,
-      hostId: null,
-      kept: false,
-    });
   return (
     <>
       <div aria-live="polite" className={styles.verdict}>
@@ -287,8 +316,8 @@ function NextRound({ round, onChange, currentId, payments }) {
               : !hostId
                 ? "All paid. Now you owe each other."
                 : kept
-                  ? `${mine ? "You owe" : `${nameOf(hostId)} owes`} everyone ${chosen.owed}.`
-                  : `Next one’s on ${mine ? "you" : nameOf(hostId)}.`
+                  ? `${mine ? "You owe" : `${host} owes`} everyone ${chosen.owed}.`
+                  : `Next one’s on ${mine ? "you" : host}.`
           }
         >
           {spinning
@@ -326,8 +355,8 @@ function NextRound({ round, onChange, currentId, payments }) {
           aria-disabled={spinning || undefined}
           onClick={() => {
             if (spinning) return;
-            if (hostId && !kept) onChange({ kept: true });
-            else spin();
+            if (hostId && !kept) onKeep(chosen.owed);
+            else onSpin();
           }}
         >
           {spinning
@@ -339,41 +368,46 @@ function NextRound({ round, onChange, currentId, payments }) {
                 : "See whose round is next"}
         </button>
         {hostId && !kept && (
-          <button type="button" className={styles.quiet} onClick={spin}>
+          <button type="button" className={styles.quiet} onClick={onSpin}>
             Spin again
           </button>
         )}
       </div>
-      <details className={styles.payments}>
-        <summary>What got paid</summary>
-        {payments}
-      </details>
     </>
   );
 }
 
+/** Every payment on the bill, folded away under whatever comes next. */
 function Payments({ demo }) {
+  if (!demo.settlements.length) return null;
+  const name = (id) => nameIn(demo.balances, id);
   return (
-    <ul className={styles.record}>
-      {demo.paid.map((payment) => (
-        <li key={payment.id}>
-          <span>
-            {payment.from_participant_id === demo.currentId
-              ? `You paid ${nameOf(payment.otherId)}`
-              : `${nameOf(payment.otherId)} paid you`}
-            <small>{payment.when}</small>
-          </span>
-          <span>{money(payment.amount_minor)}</span>
-        </li>
-      ))}
-    </ul>
+    <details className={styles.payments}>
+      <summary>What got paid</summary>
+      <ul className={styles.record}>
+        {demo.settlements.map((payment) => {
+          const { from_participant_id: from, to_participant_id: to } = payment;
+          return (
+            <li key={payment.id}>
+              <span>
+                {from === demo.currentId ? "You" : name(from)} paid{" "}
+                {to === demo.currentId ? "you" : name(to)}
+                <small>{payment.when}</small>
+              </span>
+              <span>{money(payment.amount_minor)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
 function Label({ title, amountMinor, children }) {
+  const level = useContext(HeadingLevel);
   return (
     <>
-      <h5>{title}</h5>
+      {createElement(level, { className: styles.title }, title)}
       {amountMinor !== undefined && (
         <strong className={styles.figure}>
           <AnimatedMoney amountMinor={amountMinor} />
@@ -387,28 +421,48 @@ function Label({ title, amountMinor, children }) {
 /**
  * The Atelier screen around any one sculpture. The sculpture shows the balances,
  * picks a person, and may let someone be pulled towards even to pay.
+ *
+ * `demo` is a `describeSettling` view plus `record(transfer, amountMinor)`.
+ * `round` is whose turn is next; the owner of the screen keeps it, so it is
+ * still there after a look at another tab. `start` replaces "even" on a bill
+ * with nothing to settle: { title, text, action, onAction }.
  */
-export function AtelierSettle({ demo, qr, Sculpture, hint, gathers = false }) {
+export function AtelierSettle({
+  demo,
+  ownerQr,
+  hasOwnerQr = Boolean(ownerQr),
+  sampleQr,
+  onOwnerQr,
+  round,
+  onRound,
+  onPromise,
+  start,
+  Sculpture,
+  hint,
+  gathers = false,
+  playing = true,
+  headingLevel = "h2",
+}) {
+  const reducedMotion = useDesignReducedMotion();
   const [chosenId, setChosenId] = useState(null);
   const [draft, setDraft] = useState("");
   const [showingQr, setShowingQr] = useState(false);
-  const [round, setRound] = useState(noRound);
-  // Yours starts empty, so the way to add one can be tried. It never leaves here.
-  const [ownQr, setOwnQr] = useState("");
-  useEffect(() => {
-    if (ownQr.startsWith("blob:")) return () => URL.revokeObjectURL(ownQr);
-  }, [ownQr]);
+  // Only the ride belongs here. Leaving halfway through just calls it off.
+  const [spins, setSpins] = useState(0);
+  const [spinning, setSpinning] = useState(false);
   const qrButton = useRef(null);
+  const recordButton = useRef(null);
 
   const { currentId, me, mine } = demo;
   const selectedId = chosenId ?? mine[0]?.otherId ?? currentId;
   const selected = demo.balances.find((person) => person.id === selectedId);
   const transfer = mine.find((item) => item.otherId === selectedId);
   const isMe = selectedId === currentId;
+  const nameOf = (id) => nameIn(demo.balances, id);
   const everyoneEven = demo.settled && !demo.elsewhere.length;
   // The money is finished, so what is left is owed in dinners.
-  const gathering = gathers && everyoneEven;
-  const isOwner = personById(currentId).is_creator;
+  const gathering = gathers && everyoneEven && !start;
+  const isOwner = me.is_creator;
 
   // The sculpture previews the payment while the bead is still moving.
   const moved = transfer
@@ -434,18 +488,31 @@ export function AtelierSettle({ demo, qr, Sculpture, hint, gathers = false }) {
     0,
   );
 
+  const level = demo.startingMinor ? 1 - outstanding / demo.startingMinor : 1;
+
+  function offer(hostId) {
+    setSpinning(false);
+    onRound({ ...round, hostId, kept: false });
+  }
+  function spin() {
+    setSpins(spins + 1);
+    setSpinning(true);
+    onRound({ ...round, hostId: null, kept: false });
+  }
   function choose(id) {
     setChosenId(id);
     setDraft("");
   }
   const seat = (id) => demo.balances.findIndex((person) => person.id === id);
-  const bonds = everyoneEven
-    ? pairsOf(demo.balances.length)
-    : demo.settlements.map((item) =>
-        [seat(item.from_participant_id), seat(item.to_participant_id)]
-          .sort((a, b) => a - b)
-          .join("-"),
-      );
+  const bonds = start
+    ? []
+    : everyoneEven
+      ? pairsOf(demo.balances.length)
+      : demo.settlements.map((item) =>
+          [seat(item.from_participant_id), seat(item.to_participant_id)]
+            .sort((a, b) => a - b)
+            .join("-"),
+        );
 
   // Pulling on yourself works too, when there is only one person it could mean.
   const pullable = (id) =>
@@ -477,123 +544,151 @@ export function AtelierSettle({ demo, qr, Sculpture, hint, gathers = false }) {
     </button>
   );
 
-  const ownQrLabel = ownQr ? "Your QR" : "Add your QR";
+  const ownQrLabel = hasOwnerQr ? "Your QR" : "Add your QR";
 
   return (
-    <div className={styles.atelier}>
-      <div
-        className={styles.stage}
-        data-gathering={gathering || undefined}
-        style={{ "--level": (1 - outstanding / demo.startingMinor).toFixed(2) }}
-      >
-        <Sculpture
-          people={people}
-          scale={demo.scale}
-          selectedId={gathering ? round.hostId : selectedId}
-          onSelect={
-            gathering
-              ? (hostId) =>
-                  !round.spinning && setRound({ ...round, hostId, kept: false })
-              : choose
-          }
-          inert={showingQr}
-          canPull={(id) => Boolean(pullable(id))}
-          onPull={pull}
-          bonds={bonds}
-          spins={round.spins}
-          onLand={(hostId) => {
-            if (gathering)
-              setRound({ ...round, hostId, spinning: false, kept: false });
-          }}
-        />
-        <AnimatePresence>
-          {showingQr && (
-            <HangingQr
-              image={isOwner ? ownQr : qr}
-              sample={qr}
-              onPlace={isOwner ? setOwnQr : undefined}
-              onClose={putAway}
-            />
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div role="group" className={styles.label} aria-label="Selected balance">
-        {gathering ? (
-          <NextRound
-            round={round}
-            onChange={(change) => setRound({ ...round, ...change })}
-            currentId={currentId}
-            payments={<Payments demo={demo} />}
+    <HeadingLevel value={headingLevel}>
+      <div className={styles.atelier}>
+        <div
+          className={styles.stage}
+          data-gathering={gathering || undefined}
+          style={{ "--level": level.toFixed(2) }}
+        >
+          <Sculpture
+            people={people}
+            scale={demo.scale}
+            selectedId={gathering ? round.hostId : selectedId}
+            onSelect={
+              gathering ? (hostId) => !spinning && offer(hostId) : choose
+            }
+            hostId={gathering ? round.hostId : null}
+            inert={showingQr}
+            playing={playing}
+            canPull={(id) => Boolean(pullable(id))}
+            onPull={pull}
+            // Pulled in, but not on the bill yet: show the button that does it.
+            onPulled={() =>
+              recordButton.current?.scrollIntoView({
+                block: "nearest",
+                behavior: reducedMotion === false ? "smooth" : "instant",
+              })
+            }
+            bonds={bonds}
+            spins={spins}
+            onLand={(hostId) => gathering && offer(hostId)}
           />
-        ) : transfer ? (
-          <>
-            <Label
-              title={
-                transfer.sending
-                  ? `You owe ${nameOf(selectedId)}`
-                  : `${nameOf(selectedId)} owes you`
-              }
-              amountMinor={transfer.amountMinor - moved}
-            >
-              {story(transfer.sending ? me : selected, currentId)}
-            </Label>
-            <Counterweight
-              key={`${selectedId}-${transfer.amountMinor}`}
-              transfer={transfer}
-              hint={hint}
-              draft={draft}
-              onDraft={setDraft}
-              onRecord={(amount) => {
-                demo.record(transfer, amount);
-                setDraft("");
-                setShowingQr(false);
-                setRound(noRound);
-                // Part paid stays on this person; paid up moves to the next.
-                if (amount === transfer.amountMinor) setChosenId(null);
+          <AnimatePresence>
+            {showingQr && (
+              <HangingQr
+                image={ownerQr}
+                sample={sampleQr}
+                onPlace={isOwner ? onOwnerQr : undefined}
+                onClose={putAway}
+              />
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div
+          role="group"
+          className={styles.label}
+          aria-label="Selected balance"
+        >
+          {gathering ? (
+            <NextRound
+              round={round}
+              onChange={(change) => onRound({ ...round, ...change })}
+              spinning={spinning}
+              onSpin={spin}
+              onKeep={(owed) => {
+                onRound({ ...round, kept: true });
+                onPromise?.(round.hostId, owed);
               }}
-            >
-              {transfer.sending &&
-                personById(selectedId).is_creator &&
-                qrToggle(`Show ${nameOf(selectedId)}’s QR`)}
-              {!transfer.sending && isOwner && qrToggle(ownQrLabel)}
-            </Counterweight>
-          </>
-        ) : isMe && !demo.settled ? (
-          <>
-            <Label
-              title={me.netMinor > 0 ? "You’re owed" : "You owe"}
-              amountMinor={Math.abs(me.netMinor)}
-            >
-              {story(me, currentId)}
-            </Label>
-            {isOwner && qrToggle(ownQrLabel)}
-          </>
-        ) : isMe ? (
-          <>
+              host={round.hostId && nameOf(round.hostId)}
+              mine={round.hostId === currentId}
+            />
+          ) : transfer ? (
+            <>
+              <Label
+                title={
+                  transfer.sending
+                    ? `You owe ${nameOf(selectedId)}`
+                    : `${nameOf(selectedId)} owes you`
+                }
+                amountMinor={transfer.amountMinor - moved}
+              >
+                {story(transfer.sending ? me : selected, currentId)}
+              </Label>
+              <Counterweight
+                key={`${selectedId}-${transfer.amountMinor}`}
+                transfer={transfer}
+                person={selected}
+                recordRef={recordButton}
+                hint={hint}
+                draft={draft}
+                onDraft={setDraft}
+                onRecord={(amount) => {
+                  demo.record(transfer, amount);
+                  setDraft("");
+                  setShowingQr(false);
+                  setSpinning(false);
+                  onRound(noRound);
+                  // Part paid stays on this person; paid up moves to the next.
+                  if (amount === transfer.amountMinor) setChosenId(null);
+                }}
+              >
+                {transfer.sending &&
+                  selected.is_creator &&
+                  hasOwnerQr &&
+                  qrToggle(`Show ${nameOf(selectedId)}’s QR`)}
+                {!transfer.sending && isOwner && qrToggle(ownQrLabel)}
+              </Counterweight>
+            </>
+          ) : isMe && !demo.settled ? (
+            <>
+              <Label
+                title={me.netMinor > 0 ? "You’re owed" : "You owe"}
+                amountMinor={Math.abs(me.netMinor)}
+              >
+                {story(me, currentId)}
+              </Label>
+              {isOwner && qrToggle(ownQrLabel)}
+            </>
+          ) : isMe && start ? (
+            <>
+              <Label title={start.title}>{start.text}</Label>
+              <button
+                type="button"
+                className={styles.action}
+                onClick={start.onAction}
+              >
+                {start.action}
+              </button>
+            </>
+          ) : isMe ? (
             <Label title={everyoneEven ? "Everyone’s even." : "You’re even."}>
               {elsewhereText(demo) ||
                 "Nothing left to pay. The bill is in balance."}
             </Label>
-            <Payments demo={demo} />
-          </>
-        ) : selected.netMinor === 0 ? (
-          <Label title={`${nameOf(selectedId)} is even.`}>
-            {story(selected, currentId)}
-          </Label>
-        ) : (
-          <Label
-            title={
-              selected.netMinor > 0
-                ? `${nameOf(selectedId)} is owed`
-                : `${nameOf(selectedId)} owes`
-            }
-            amountMinor={Math.abs(selected.netMinor)}
-          >
-            {story(selected, currentId)}
-          </Label>
-        )}
+          ) : selected.netMinor === 0 ? (
+            <Label title={`${nameOf(selectedId)} is even.`}>
+              {story(selected, currentId)}
+            </Label>
+          ) : (
+            <Label
+              title={
+                selected.netMinor > 0
+                  ? `${nameOf(selectedId)} is owed`
+                  : `${nameOf(selectedId)} owes`
+              }
+              amountMinor={Math.abs(selected.netMinor)}
+            >
+              {story(selected, currentId)}
+            </Label>
+          )}
+          <Payments demo={demo} />
+        </div>
       </div>
-    </div>
+    </HeadingLevel>
   );
 }

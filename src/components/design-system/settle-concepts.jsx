@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { AtelierGlass } from "./atelier-glass";
 import { AtelierMobile } from "./atelier-mobile";
 import { AtelierOrbit } from "./atelier-orbit";
-import { AtelierSettle } from "./atelier-settle";
+import { AtelierSettle, noRound, useQrPicture } from "./atelier-settle";
 import { DesignBalanceContours } from "./balance-contours";
 import { Check } from "./icons/animate-ui/check";
 import { ArrowRight } from "./icons/animate-ui/arrow-right";
@@ -17,14 +17,13 @@ import {
   Avatar,
   Chevron,
   Details,
-  elsewhereText,
-  money,
   PaymentQr,
   Phone,
   RecordForm,
   useSampleQr,
   useSettleDemo,
 } from "./settle-parts";
+import { elsewhereText, money } from "./settle-ledger";
 import { nameOf, personById, tableSizes } from "./settle-tables";
 import { useDesignReducedMotion } from "./use-design-reduced-motion";
 import styles from "./settle-concepts.module.css";
@@ -421,13 +420,33 @@ function FocusConcept({ demo, qr }) {
   );
 }
 
+/* Atelier keeps its round and QR outside, where a real screen would save them. */
+function AtelierConcept({ demo, qr, ...props }) {
+  const [round, setRound] = useState(noRound);
+  // Yours starts empty, so the way to add one can be tried. It never leaves here.
+  const [ownQr, setOwnQr] = useQrPicture();
+  return (
+    <AtelierSettle
+      demo={demo}
+      ownerQr={demo.me.is_creator ? ownQr : qr}
+      hasOwnerQr={!demo.me.is_creator || Boolean(ownQr)}
+      sampleQr={qr}
+      onOwnerQr={setOwnQr}
+      round={round}
+      onRound={setRound}
+      headingLevel="h5"
+      {...props}
+    />
+  );
+}
+
 const concepts = [
   {
     id: "atelier-orbit",
     name: "Atelier Orbit",
     description:
       "Pull friends home to pay, and each payment ties a thread. Once it’s all paid, spin to see whose round is next.",
-    Concept: AtelierSettle,
+    Concept: AtelierConcept,
     night: "orbit",
     props: {
       Sculpture: AtelierOrbit,
@@ -440,7 +459,7 @@ const concepts = [
     name: "Atelier Mobile",
     description:
       "A hanging mobile, thrown off balance by what’s owed. Pay and it comes level. Grab a disc and let it swing.",
-    Concept: AtelierSettle,
+    Concept: AtelierConcept,
     night: "mobile",
     props: { Sculpture: AtelierMobile, hint: "Slide for part of it." },
   },
@@ -449,7 +468,7 @@ const concepts = [
     name: "Atelier Glass",
     description:
       "Everyone’s money in blown glass, joined by one pipe. Move the float to the line and it all runs level.",
-    Concept: AtelierSettle,
+    Concept: AtelierConcept,
     night: "glass",
     props: {
       Sculpture: AtelierGlass,

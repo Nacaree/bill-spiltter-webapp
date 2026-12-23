@@ -12,6 +12,17 @@ import { AnimatePresence, motion } from "motion/react";
 import { DialogPanel } from "@/components/design-system/form-dialog";
 import dialogStyles from "@/components/design-system/form-dialog.module.css";
 import { AtelierExpenses } from "@/components/design-system/atelier-expenses";
+import { AtelierOrbit } from "@/components/design-system/atelier-orbit";
+import {
+  AtelierSettle,
+  noRound,
+  useQrPicture,
+} from "@/components/design-system/atelier-settle";
+import {
+  describeSettling,
+  recordedText,
+} from "@/components/design-system/settle-ledger";
+import { UndoNotice } from "@/components/design-system/undo-notice";
 import { ExpenseDetailDrawer } from "@/components/design-system/expense-detail-drawer";
 import { ExpenseCategoryIcon } from "@/components/design-system/expense-category-icon";
 import { expenseCategories } from "@/components/design-system/expense-categories";
@@ -40,7 +51,6 @@ import {
 } from "@/components/design-system/bill-navigation";
 import { Coffee } from "@/components/design-system/icons/animate-ui/coffee";
 import { Clock3 } from "@/components/design-system/icons/animate-ui/clock-3";
-import { calculateBalances, suggestTransfers } from "@/lib/balances";
 import { formatMoney, parseMoneyToMinor, splitEqually } from "@/lib/money";
 import { refreshVisibleClock } from "@/lib/visible-clock";
 import {
@@ -410,7 +420,13 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   const [routeView, routeOverlay] = route.split("/");
   // Keep existing bookmarked manual-entry links working with the shared drawer.
   const legacyDetail = routeView.startsWith("detail-");
-  const view = routeView === "new" || legacyDetail ? "expenses" : routeView;
+  const view =
+    routeView === "new" || legacyDetail
+      ? "expenses"
+      : // Payments used to have a page each; now they happen on Settle.
+        routeView.startsWith("pay-")
+        ? "settle"
+        : routeView;
   const overlay = legacyDetail
     ? routeView
     : routeView === "new"
@@ -448,10 +464,12 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [qrEnabled, setQrEnabled] = useState(!startsEmpty);
-  const [qrImage, setQrImage] = useState("");
-  const [payAmount, setPayAmount] = useState("");
-  const [paymentNote, setPaymentNote] = useState("");
+  const [qrPicture, setQrPicture] = useQrPicture(startsEmpty ? "" : "sample");
+  const qrEnabled = Boolean(qrPicture);
+  const [sampleQr, setSampleQr] = useState("");
+  const qrImage = qrPicture === "sample" ? sampleQr : qrPicture;
+  // Who gets the next dinner. It belongs to the bill, so every viewer sees it.
+  const [round, setRound] = useState(noRound);
   const [newPerson, setNewPerson] = useState("");
   const [addingPerson, setAddingPerson] = useState(false);
   const [peopleSession, setPeopleSession] = useState({ open: false, id: 0 });
@@ -485,19 +503,19 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   const currentId = role === "owner" ? "nary" : (settler?.id ?? "nary");
   const person = people.find((item) => item.id === currentId) ?? people[0];
   const findPerson = (id) => people.find((item) => item.id === id);
-  const balances = calculateBalances({
-    participants: people,
+  const settling = describeSettling({
+    people,
     expenses,
     settlements,
+    currentId,
   });
-  const transfers = suggestTransfers(balances);
-  const myBalance = balances.find((item) => item.id === currentId);
+  const { me: myBalance, mine: personalTransfers } = settling;
   const total = expenses.reduce((sum, item) => sum + item.amount_minor, 0);
   const hasLedger = expenses.length > 0 || settlements.length > 0;
   const activeTab =
     view === "overview" || view === "join"
       ? "overview"
-      : view === "settle" || view.startsWith("pay-")
+      : view === "settle"
         ? "settle"
         : "expenses";
   const fullScreen =
@@ -516,13 +534,6 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
       open: detailOpen,
       run: detailSession.run + (detailOpen ? 1 : 0),
     });
-  const transfer = view.startsWith("pay-")
-    ? transfers.find(
-        (item) =>
-          `pay-${item.fromParticipantId}-${item.toParticipantId}` === view,
-      )
-    : null;
-  const isSender = transfer?.fromParticipantId === currentId;
   const titles = {
     overview: "Weekend dinner",
     expenses: "Expenses",
@@ -534,11 +545,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   };
   const title = deleted
     ? "This bill is closed"
-    : view.startsWith("pay-")
-      ? isSender
-        ? "Pay your share"
-        : "Record a payment"
-      : (titles[view] ?? "Weekend dinner");
+    : (titles[view] ?? "Weekend dinner");
 
   useEffect(() => {
     if (previousView.current === view) return;
@@ -549,7 +556,8 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   }, [view, overlay, detailOpen]);
 
   useEffect(() => {
-    if (!notice) return;
+    // A payment's notice keeps its own time, so there is a chance to undo it.
+    if (!notice || notice.paymentId) return;
     const timer = setTimeout(() => setNotice(""), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
@@ -561,7 +569,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
       { width: 264, margin: 1, color: { dark: "#30203e", light: "#ffffff" } },
     )
       .then((url) => {
-        if (active) setQrImage(url);
+        if (active) setSampleQr(url);
       })
       .catch(() => {});
     return () => {
@@ -631,10 +639,11 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     }
   }
 
-  function addActivity(message, actorId = person.id) {
+  // `about` names what an entry records, so undoing that can remove it.
+  function addActivity(message, actorId = person.id, about) {
     const createdAt = new Date().toISOString();
     setActivity((current) =>
-      [{ actorId, message, createdAt }, ...current].slice(0, 8),
+      [{ actorId, message, createdAt, about }, ...current].slice(0, 8),
     );
     refreshVisibleClock();
   }
@@ -733,39 +742,39 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     }
   }
 
-  function openPayment(item) {
-    setPayAmount((item.amountMinor / 100).toFixed(2));
-    setPaymentNote("");
-    navigate(`pay-${item.fromParticipantId}-${item.toParticipantId}`);
+  function forgetActivity(about) {
+    setActivity((current) => current.filter((entry) => entry.about !== about));
   }
 
-  function recordPayment(event) {
-    event.preventDefault();
-    try {
-      const amount = parseMoneyToMinor(payAmount, "USD");
-      if (!transfer || amount > transfer.amountMinor)
-        throw new Error(
-          "Enter an amount no greater than the outstanding balance.",
-        );
-      setSettlements((current) => [
-        {
-          id: `payment_${Date.now()}`,
-          from_participant_id: transfer.fromParticipantId,
-          to_participant_id: transfer.toParticipantId,
-          amount_minor: amount,
-          note: paymentNote,
-        },
-        ...current,
-      ]);
-      addActivity(
-        `Paid ${findPerson(transfer.toParticipantId).display_name} ${money(amount)}`,
-        transfer.fromParticipantId,
-      );
-      setNotice("Payment recorded. Everyone’s balance has been updated.");
-      navigate("settle", true);
-    } catch (problem) {
-      setError(problem.message);
-    }
+  function recordPayment(transfer, amountMinor) {
+    const id = `payment_${crypto.randomUUID()}`;
+    setSettlements((current) => [
+      {
+        id,
+        from_participant_id: transfer.fromParticipantId,
+        to_participant_id: transfer.toParticipantId,
+        amount_minor: amountMinor,
+        when: "Today",
+      },
+      ...current,
+    ]);
+    addActivity(
+      `Paid ${findPerson(transfer.toParticipantId).display_name} ${money(amountMinor)}`,
+      transfer.fromParticipantId,
+      id,
+    );
+    setNotice({ paymentId: id, text: recordedText(transfer, amountMinor) });
+  }
+
+  function undoPayment(id) {
+    setSettlements((current) => current.filter((item) => item.id !== id));
+    forgetActivity(id);
+    setNotice("");
+  }
+
+  function changeRound(next) {
+    if (round.kept && !next.kept) forgetActivity("promise");
+    setRound(next);
   }
 
   function addPerson(name) {
@@ -803,12 +812,11 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     setRole("owner");
     setSettlerId("sokha");
     setDeleted(false);
-    setQrEnabled(!startsEmpty);
+    setQrPicture(startsEmpty ? "" : "sample");
+    setRound(noRound);
     setActivity(startsEmpty ? [] : createExampleActivity(new Date().getTime()));
     refreshVisibleClock();
     setNotice("");
-    setPayAmount("");
-    setPaymentNote("");
     setNewPerson("");
     setAddingPerson(false);
     setJoinedName("");
@@ -817,20 +825,35 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     navigate("overview", true);
   }
 
-  const personalTransfers = transfers.filter(
-    (item) =>
-      item.fromParticipantId === currentId ||
-      item.toParticipantId === currentId,
-  );
   const receiptTotal = receiptLines.reduce(
     (sum, line) => sum + previewMinor(line.amount),
     0,
   );
   const dismiss = () => back(view);
+  // Nothing to settle yet is not the same as everyone having paid.
+  const settleStart = !hasLedger
+    ? {
+        title: "Nothing to settle yet.",
+        text: "Add an expense, and whatever anyone owes will pull them away from the ring.",
+        action: "Add an expense",
+        onAction: (event) => navigate("settle/add", false, event.currentTarget),
+      }
+    : people.length === 1
+      ? {
+          title: "Just you so far.",
+          text: "Add the people you’re sharing with, and split what you’ve spent.",
+          action: "Add people",
+          onAction: (event) =>
+            navigate("settle/person", false, event.currentTarget),
+        }
+      : undefined;
 
   return (
     <div className={styles.page}>
-      <div className={styles.app}>
+      <div
+        className={styles.app}
+        data-night={(view === "settle" && !deleted) || undefined}
+      >
         <header className={styles.header}>
           <div className={styles.brand}>
             <BrandMark size={29} />
@@ -1123,159 +1146,29 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
               }
             />
           ) : view === "settle" ? (
-            <>
-              <p className={styles.subtitle}>Clear balances. Happy friends.</p>
-              <section className={styles.settleSummary}>
-                <span className={styles.settleSymbol} aria-hidden="true">
-                  {myBalance.netMinor === 0 ? "✓" : "↗"}
-                </span>
-                <span>
-                  <small>
-                    {myBalance.netMinor > 0
-                      ? "Still coming your way"
-                      : myBalance.netMinor < 0
-                        ? "Your remaining balance"
-                        : "You’re all settled"}
-                  </small>
-                  <strong>{money(myBalance.netMinor)}</strong>
-                </span>
-              </section>
-              <div className={styles.sectionHeading}>
-                <h2>
-                  {myBalance.netMinor > 0
-                    ? "Payments to collect"
-                    : "Your next step"}
-                </h2>
-                <span className={styles.tinyLabel}>
-                  {personalTransfers.length} remaining
-                </span>
-              </div>
-              {personalTransfers.length ? (
-                personalTransfers.map((item) => (
-                  <article
-                    key={`${item.fromParticipantId}-${item.toParticipantId}`}
-                    className={styles.transferCard}
-                  >
-                    <div className={styles.transferTop}>
-                      <Avatar
-                        person={findPerson(
-                          item.fromParticipantId === currentId
-                            ? item.toParticipantId
-                            : item.fromParticipantId,
-                        )}
-                      />
-                      <span>
-                        <strong>
-                          {findPerson(item.fromParticipantId).display_name}{" "}
-                          <span className={styles.transferArrow}>→</span>{" "}
-                          {findPerson(item.toParticipantId).display_name}
-                        </strong>
-                        <small>
-                          {item.fromParticipantId === currentId
-                            ? "You pay"
-                            : "You receive"}
-                        </small>
-                      </span>
-                      <strong>{money(item.amountMinor)}</strong>
-                    </div>
-                    <Button
-                      icon={
-                        item.fromParticipantId === currentId ? "arrow" : "check"
-                      }
-                      variant={
-                        item.fromParticipantId === currentId
-                          ? "primary"
-                          : "secondary"
-                      }
-                      className={styles.fullButton}
-                      onClick={() => openPayment(item)}
-                    >
-                      {item.fromParticipantId === currentId
-                        ? `Pay ${findPerson(item.toParticipantId).display_name}`
-                        : "Record received payment"}
-                    </Button>
-                  </article>
-                ))
-              ) : (
-                <div className={styles.emptyCompact}>
-                  <span>✓</span>
-                  <p>
-                    All square with the group.
-                    <small>
-                      New expenses will appear here when there’s something to
-                      settle.
-                    </small>
-                  </p>
-                </div>
-              )}
-              {role === "owner" ? (
-                <button
-                  type="button"
-                  className={styles.qrSettings}
-                  onClick={(event) =>
-                    navigate("settle/qr", false, event.currentTarget)
-                  }
-                >
-                  <span className={styles.qrMini} aria-hidden="true">
-                    ▦
-                  </span>
-                  <span>
-                    <strong>Your payment QR</strong>
-                    <small>
-                      {qrEnabled
-                        ? "Nary Chan · USD · Ready to receive"
-                        : "Add a QR to make settling easier"}
-                    </small>
-                  </span>
-                  <span className={styles.chevron} aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ) : null}
-              <details className={styles.groupBalances}>
-                <summary>
-                  Everyone’s balance <span aria-hidden="true">⌄</span>
-                </summary>
-                <ul>
-                  {balances.map((item) => (
-                    <li key={item.id}>
-                      <span>{item.display_name}</span>
-                      <strong
-                        className={item.netMinor > 0 ? styles.positive : ""}
-                      >
-                        {item.netMinor === 0
-                          ? "Settled"
-                          : `${money(item.netMinor)} ${item.netMinor > 0 ? "to receive" : "to pay"}`}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-              <div className={styles.sectionHeading}>
-                <h2>Payment history</h2>
-              </div>
-              {settlements.length ? (
-                <ul className={styles.paymentHistory}>
-                  {settlements.map((item) => (
-                    <li key={item.id}>
-                      <span className={styles.paymentCheck}>✓</span>
-                      <span>
-                        <strong>
-                          {findPerson(item.from_participant_id).display_name}{" "}
-                          paid {findPerson(item.to_participant_id).display_name}
-                        </strong>
-                        <small>{item.note || "Payment recorded today"}</small>
-                      </span>
-                      <strong>{money(item.amount_minor)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.quietEmpty}>
-                  Recorded payments will show up here.
-                </p>
-              )}
-            </>
+            <div className={styles.settle}>
+              <AtelierSettle
+                // A new seat, or a new pair of eyes, starts the screen afresh.
+                key={[currentId, ...people.map((item) => item.id)].join()}
+                demo={{ ...settling, record: recordPayment }}
+                ownerQr={qrImage}
+                hasOwnerQr={qrEnabled}
+                sampleQr={sampleQr}
+                onOwnerQr={(picture) =>
+                  setQrPicture(picture === sampleQr ? "sample" : picture)
+                }
+                round={round}
+                onRound={changeRound}
+                onPromise={(hostId, owed) =>
+                  addActivity(`Owes everyone ${owed}`, hostId, "promise")
+                }
+                start={settleStart}
+                Sculpture={AtelierOrbit}
+                hint="Slide, or pull them to the ring."
+                gathers
+                playing={!overlay}
+              />
+            </div>
           ) : view === "receipt" ? (
             receiptStage === "choose" ? (
               <section className={styles.receiptUpload}>
@@ -1442,70 +1335,6 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                 </p>
               </form>
             )
-          ) : transfer ? (
-            <form
-              id="screen2-payment-form"
-              className={styles.form}
-              onSubmit={recordPayment}
-            >
-              <div className={styles.payTo}>
-                <Avatar
-                  person={findPerson(
-                    isSender
-                      ? transfer.toParticipantId
-                      : transfer.fromParticipantId,
-                  )}
-                />
-                <span>
-                  {isSender ? "Pay to" : "Received from"}
-                  <strong>
-                    {
-                      findPerson(
-                        isSender
-                          ? transfer.toParticipantId
-                          : transfer.fromParticipantId,
-                      )?.display_name
-                    }
-                  </strong>
-                </span>
-              </div>
-              <Field label="Amount · USD" className={styles.paymentAmount}>
-                <input
-                  aria-label="Payment amount"
-                  inputMode="decimal"
-                  value={payAmount}
-                  onChange={(event) => setPayAmount(event.target.value)}
-                  required
-                />
-              </Field>
-              {isSender && transfer.toParticipantId === "nary" && qrEnabled ? (
-                <div className={styles.paymentQr}>
-                  {qrImage ? (
-                    <Image
-                      unoptimized
-                      src={qrImage}
-                      alt="Sample payment QR preview"
-                      width={208}
-                      height={208}
-                    />
-                  ) : null}
-                  <strong>NARY CHAN</strong>
-                  <span>ABA · USD</span>
-                  <small>QR preview</small>
-                </div>
-              ) : null}
-              <p className={styles.paymentHelp}>
-                {isSender
-                  ? "After paying in your banking app or by cash, record the payment here."
-                  : "Record the amount you’ve received to update the shared balance."}
-              </p>
-              <Field
-                label="Note (optional)"
-                value={paymentNote}
-                onChange={(event) => setPaymentNote(event.target.value)}
-                placeholder="e.g. Paid by ABA transfer"
-              />
-            </form>
           ) : view === "join" ? (
             <form
               className={styles.form}
@@ -1586,38 +1415,43 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
             value={activeTab}
             onValueChange={(id) => navigate(id)}
           />
-        ) : (view === "receipt" && receiptStage === "review") || transfer ? (
+        ) : view === "receipt" && receiptStage === "review" ? (
           <div className={styles.actionBar}>
             <Button
               icon="check"
               type="submit"
-              form={
-                view === "receipt"
-                  ? "screen2-receipt-form"
-                  : "screen2-payment-form"
-              }
+              form="screen2-receipt-form"
               className={styles.fullButton}
             >
-              {view === "receipt"
-                ? "Confirm & add expense"
-                : isSender
-                  ? "I’ve paid — record payment"
-                  : "Record received payment"}
+              Confirm & add expense
             </Button>
           </div>
         ) : null}
-        <div
-          className={`${styles.notice} ${notice ? styles.noticeVisible : ""}`}
-          role="status"
-          aria-live="polite"
-        >
-          {notice ? (
-            <>
-              <span aria-hidden="true">✓</span>
-              {notice}
-            </>
-          ) : null}
-        </div>
+        {notice?.paymentId ? (
+          <UndoNotice
+            key={notice.paymentId}
+            className={`${styles.notice} ${styles.noticeVisible}`}
+            onUndo={() => undoPayment(notice.paymentId)}
+            onDismiss={() => setNotice("")}
+            returnFocusRef={heading}
+          >
+            <span aria-hidden="true">✓</span>
+            {notice.text}
+          </UndoNotice>
+        ) : (
+          <div
+            className={`${styles.notice} ${notice ? styles.noticeVisible : ""}`}
+            role="status"
+            aria-live="polite"
+          >
+            {notice ? (
+              <>
+                <span aria-hidden="true">✓</span>
+                {notice}
+              </>
+            ) : null}
+          </div>
+        )}
 
         {detail && (
           <ExpenseDetailDrawer
@@ -1863,7 +1697,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                 variant={qrEnabled ? "secondary" : "primary"}
                 className={styles.fullButton}
                 onClick={() => {
-                  setQrEnabled(!qrEnabled);
+                  setQrPicture(qrEnabled ? "" : "sample");
                   setNotice(
                     qrEnabled ? "Payment QR removed." : "Payment QR added.",
                   );
