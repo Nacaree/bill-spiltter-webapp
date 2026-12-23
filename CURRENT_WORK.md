@@ -5,13 +5,14 @@
 
 ## Task
 
-Current focus: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
+Current focus (Dec 23): receipt review option **04 Items first** in `/design-system#receipt-review`, on `feat/receipt-review-options`. Studio only with sample data; the live `ReceiptReviewForm` is unchanged. Options 1–3 (Printed paper, Who had what, Amethyst summary) stay for comparison. Not decided: PR to `main`, bringing it into the live app.
+Items first: receipt details and Tax, service & discount fold into one row each; extras open by themselves on a mismatch. Rows show faces, who shared and “~$ each”, divided by space, not lines. The editor reads Qty × Each = Line total, with Shared by, Remove item (undo) and Done. Who pays what sits on the page with no card or lines; tap a name for the breakdown. The bottom bar holds the total, a match note or a warning with Show, and a fully round Add expense. A mismatch asks before adding. Done shows a green seal over the receipt. Select items is removed. Purple acts, yellow asks for a look, green confirms, red is an error.
+Receipt scanning: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. It uses the main app’s receipt review form with sample items and local actions. Both use the labels By item share, Split evenly, and Custom amounts.
 Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
 Drawer uses actual people/current identity, equal/exact shares, illustrative receipt viewer and compact removal. Save preserves receipt metadata; balances/activity update. Overview keeps Recent expenses + See all, with no extra +. Removal focus uses See all there; Add on Expenses/empty Overview.
 Nov 16: Screen 2 Add expense has a rounded lavender Category & notes row, live category/note summary, rotating chevron, smooth expansion and inset keyboard focus. Everyone’s share preview is removed; splitting/validation remain. Shared form headers use the people drawer’s white surface fade while scrolled, clearing at the top/reopen.
 Empty Expenses heading: “No expenses yet.” It has one main Add expense action; the duplicate Add first expense link is removed. It uses the user’s receipt/arrow/dollar-coin reference. “No expenses found” uses the selected Tabler outline search/question icon in purple (Nov 11). Both retain the 7px/2.4s float; paused behind drawers/offscreen/hidden tabs and still for reduced motion.
-User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks.
-Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done.
+User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks. Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done.
 
 ## Latest hosted evidence (Oct 25; not refreshed)
 
@@ -44,6 +45,5 @@ Stage 2 skipped; Stage 3 migration user-reported applied; Stage 5 readiness done
 - User records manual/device outcomes before Stage 7 signoff; Phase 4 remains open.
 - Collect safe provider HTTP status/classification on recurrence; no proven fix.
 - Local UI only; no hosted writes/migrations. Deployment/cleanup not refreshed. Nov 11: receipt-camera studio preview fits content, with a 25px scene-to-button gap and shared DesignButton sizing/feedback; Chrome/WebKit phone/desktop checks pass.
-- Nov 16: 420 offline pass / eight hosted skipped; targeted Chromium/WebKit scanning, shared-photo, interruption, form/category checks pass. Lint/format/diff/webpack build pass. Earlier browser evidence remains in HANDOFF.
-- Preview shares Production; no isolated backend. QR-orphan retry limit remains.
-  Privacy/Help content stays off to-do list.
+- Dec 23 (Items first): 436 offline pass / eight hosted skipped; lint/format/production build pass; Chromium/WebKit phone-size checks pass. No real-phone check; groups over three people only mocked up. Nov 16 scanning/form browser evidence remains in HANDOFF.
+- Preview shares Production; no isolated backend. QR-orphan retry limit remains. Privacy/Help content stays off to-do list.

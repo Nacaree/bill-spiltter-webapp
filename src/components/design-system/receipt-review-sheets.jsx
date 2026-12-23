@@ -1,31 +1,11 @@
 "use client";
 
-import { cn } from "@/lib/cn";
 import { DialogPanel } from "./form-dialog";
-import { DesignButton } from "./primitives";
+import { DesignButton, DesignCheckbox } from "./primitives";
 import { Avatar, money, people } from "./receipt-review-parts";
 import styles from "./receipt-review-concepts.module.css";
 
 const everyone = people.map((person) => person.id);
-
-function Tick({ mixed = false }) {
-  return (
-    <span className={styles.tick} aria-hidden="true">
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={mixed ? "M6 12h12" : "m5 12 4 4L19 6"} />
-      </svg>
-    </span>
-  );
-}
 
 /** Large, thumb-reachable name rows; the item updates as you tap. */
 export function AssignSheet({
@@ -49,27 +29,25 @@ export function AssignSheet({
       description={itemName}
     >
       <div className={styles.sheetBody}>
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={mixed ? "mixed" : all}
-          className={cn(styles.sheetPerson, styles.sheetEveryone)}
-          onClick={() => onChange(all ? [] : everyone)}
-        >
-          <span>Everyone</span>
-          <Tick mixed={mixed} />
-        </button>
+        <div className={styles.sheetEveryone}>
+          <DesignCheckbox
+            ref={(input) => {
+              if (input) input.indeterminate = mixed;
+            }}
+            checked={all}
+            onChange={() => onChange(all ? [] : everyone)}
+          >
+            Everyone
+          </DesignCheckbox>
+        </div>
         <ul className={styles.sheetPeople}>
           {people.map((person) => {
             const on = peopleIds.includes(person.id);
             return (
               <li key={person.id}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  className={styles.sheetPerson}
-                  onClick={() =>
+                <DesignCheckbox
+                  checked={on}
+                  onChange={() =>
                     onChange(
                       everyone.filter((id) =>
                         id === person.id ? !on : peopleIds.includes(id),
@@ -78,24 +56,27 @@ export function AssignSheet({
                   }
                 >
                   <Avatar person={person} />
-                  <span>{person.name}</span>
-                  <Tick />
-                </button>
-                <button
-                  type="button"
+                  {person.name}
+                </DesignCheckbox>
+                <DesignButton
+                  variant="ghost"
                   className={styles.sheetOnly}
                   aria-label={`Only ${person.name}`}
                   onClick={() => onChange([person.id])}
                 >
                   Only
-                </button>
+                </DesignButton>
               </li>
             );
           })}
         </ul>
       </div>
       <div className={styles.sheetFooter}>
-        <DesignButton disabled={!peopleIds.length} onClick={onDone}>
+        <DesignButton
+          icon="check"
+          disabled={!peopleIds.length}
+          onClick={onDone}
+        >
           {peopleIds.length ? "Done" : "Choose at least one person"}
         </DesignButton>
       </div>
@@ -150,7 +131,9 @@ export function MismatchSheet({
         </dl>
       </div>
       <div className={styles.sheetFooter}>
-        <DesignButton onClick={onFix}>Fix items</DesignButton>
+        <DesignButton icon="pencil" onClick={onFix}>
+          Fix items
+        </DesignButton>
         <DesignButton variant="secondary" onClick={onAccept}>
           {!total || custom
             ? "Add it anyway"

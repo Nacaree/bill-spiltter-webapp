@@ -83,6 +83,10 @@ their default animation definitions and a shared interaction wrapper.
   The whole icon lifts 1.5px and settles over 600ms while its shape stays intact;
   the strokes use full ink opacity. This is a
   custom animation, separate from the unchanged library animation definitions.
+- **Remove (trash):** `trash.jsx` uses the Lucide `trash-2` paths
+  (`https://github.com/lucide-icons/lucide/tree/main/icons`) unchanged.
+  [ISC license](lucide-LICENSE.txt). The lid lifts 1.5px and settles over 600ms, a
+  local animation that honors reduced motion.
 
 Adaptations: TypeScript annotations were removed with esbuild, files are formatted
 with the project formatter, and Lucide's `@/lib/utils` import points to the existing

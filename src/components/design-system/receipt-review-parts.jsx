@@ -152,28 +152,36 @@ export function Avatar({ person, size = "medium", className }) {
   );
 }
 
-export function AvatarStack({ ids }) {
+export function AvatarStack({ ids, max = ids.length }) {
+  const hidden = Math.max(ids.length - max, 0);
   return (
     <span className={styles.avatarStack} aria-hidden="true">
-      {ids.map((id) => (
+      {ids.slice(0, max).map((id) => (
         <Avatar key={id} person={personById(id)} size="tiny" />
       ))}
+      {hidden > 0 && <span className={styles.avatarMore}>+{hidden}</span>}
     </span>
   );
 }
 
-export function PhoneHeader({ eyebrow, title, caption }) {
+export function PhoneHeader({
+  eyebrow,
+  title,
+  caption,
+  back = "←",
+  centered = false,
+}) {
   return (
     <>
-      <div className={styles.topBar}>
+      <div className={cn(styles.topBar, centered && styles.topBarCentered)}>
         <span aria-hidden="true" className={styles.back}>
-          ←
+          {back}
         </span>
         <span>WEEKEND DINNER</span>
         <span aria-hidden="true" />
       </div>
-      <div className={styles.heading}>
-        <span className={styles.eyebrow}>{eyebrow}</span>
+      <div className={cn(styles.heading, centered && styles.headingCentered)}>
+        {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
         <h4>{title}</h4>
         {caption && <p>{caption}</p>}
       </div>

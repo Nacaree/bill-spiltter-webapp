@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { AnimatePresence } from "motion/react";
 import { Collapsible } from "radix-ui";
 import { AnimatedMoney } from "@/components/ui/animated-money";
 import { DatePicker, formatPickerDate } from "@/components/ui/date-picker";
@@ -13,19 +14,23 @@ import {
   receiptLineTotal,
 } from "@/lib/receipt-item-price";
 import { allocateReceiptReview } from "@/lib/receipt-review";
-import { DesignButton } from "./primitives";
+import { DesignBadge, DesignButton } from "./primitives";
+import { motionTiming } from "./motion-tokens";
 import { expenseCategories, getExpenseCategory } from "./expense-categories";
 import {
   AvatarStack,
-  Confirmed,
   CURRENCY,
   money,
   people,
   personById,
   PhoneHeader,
 } from "./receipt-review-parts";
+import { ScanIcon } from "./receipt-scan-icon";
+import { Chevron, DrawnCheck, Reveal, Rise } from "./receipt-review-motion";
 import { AssignSheet, MismatchSheet } from "./receipt-review-sheets";
+import { ReviewDone } from "./receipt-review-done";
 import { ShareBreakdown } from "./receipt-review-shares";
+import { useDesignReducedMotion } from "./use-design-reduced-motion";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-review-concepts.module.css";
@@ -272,7 +277,7 @@ function review({ items, extras, method, custom, details }) {
     return {
       ...done,
       extrasNeedCheck: true,
-      message: `The printed total is ${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than these lines.`,
+      message: `The printed total is ${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"}.`,
       target: { type: "extras" },
       mismatch: {
         kind: "total",
@@ -321,25 +326,12 @@ function Disclosure({
         <span className={styles.foldLabel}>
           <span>
             {label}
-            {warn && <em className={styles.checkBadge}>Check</em>}
+            {warn && <DesignBadge tone="warning">Check</DesignBadge>}
           </span>
           <small>{summary}</small>
         </span>
         {amount && <strong>{amount}</strong>}
-        <svg
-          className={styles.foldChevron}
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Chevron />
       </Collapsible.Trigger>
       <Collapsible.Content className={styles.foldContent}>
         <div className={styles.foldFields}>{children}</div>
@@ -348,35 +340,52 @@ function Disclosure({
   );
 }
 
-function Field({ label, invalid, ...props }) {
+function Field({ label, hideLabel, invalid, ...props }) {
   const id = useId();
   return (
     <div className={styles.guidedField}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? styles.srOnly : undefined}>
+        {label}
+      </label>
       <input id={id} aria-invalid={invalid || undefined} {...props} />
     </div>
   );
 }
 
-function SharedBy({ item, onOpen }) {
+/** What one person pays for the item itself, before tax and service. */
+function amountEach({ peopleIds, totalMinor, invalid }) {
+  if (peopleIds.length < 2 || invalid) return null;
+  return {
+    text: `${money(Math.round(totalMinor / peopleIds.length))} each`,
+    // Someone takes the odd cent when it doesn't divide evenly.
+    exact: totalMinor % peopleIds.length === 0,
+  };
+}
+
+function SharedBy({ item, onOpen, showAmount = true }) {
   const label = sharedByLabel(item.peopleIds);
+  const chosen = item.peopleIds.length > 0;
+  const each = showAmount ? amountEach(item) : null;
+  const spoken = each && `, ${each.exact ? "" : "about "}${each.text}`;
   return (
-    <button
-      type="button"
-      className={cn(
-        styles.sharedBy,
-        !item.peopleIds.length && styles.sharedByEmpty,
-      )}
+    <DesignButton
+      variant="ghost"
+      icon={chosen ? undefined : "people"}
+      className={cn(styles.sharedBy, !chosen && styles.sharedByEmpty)}
       aria-haspopup="dialog"
-      aria-label={`${item.name || "New item"} shared by: ${label}. Change`}
+      aria-label={`${item.name || "New item"} shared by: ${label}${spoken ?? ""}. Change`}
       onClick={(event) => onOpen(item, event.currentTarget)}
     >
-      {item.peopleIds.length > 0 && item.peopleIds.length <= 2 && (
-        <AvatarStack ids={item.peopleIds} />
+      {chosen && <AvatarStack ids={item.peopleIds} max={3} />}
+      <span className={styles.sharedNames}>{label}</span>
+      {each && (
+        <span className={styles.sharedEach}>
+          {each.exact ? "" : "~"}
+          {each.text}
+        </span>
       )}
-      <span>{label}</span>
-      <span aria-hidden="true">›</span>
-    </button>
+      <Chevron />
+    </DesignButton>
   );
 }
 
@@ -394,7 +403,7 @@ function UndoRemoval({ name, onUndo, onExpire }) {
     return () => clearTimeout(timer);
   }, [held]);
   return (
-    <div
+    <Rise
       className={styles.undo}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
@@ -402,10 +411,10 @@ function UndoRemoval({ name, onUndo, onExpire }) {
       <p>
         <span>{name}</span> removed
       </p>
-      <button type="button" onClick={onUndo}>
+      <DesignButton variant="ghost" icon="replay" onClick={onUndo}>
         Undo
-      </button>
-    </div>
+      </DesignButton>
+    </Rise>
   );
 }
 
@@ -429,6 +438,15 @@ function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
       );
     update(patch);
   }
+  // The total can be corrected on its own (a discount, say). Drop the equals
+  // sign then, so the line never states a sum that is wrong.
+  const unit = toMinor(item.price, { allowZero: true });
+  const unfinished = !item.price.trim() || !item.total.trim();
+  const addsUp =
+    validQuantity(item.quantity) &&
+    (unfinished ||
+      (unit !== null &&
+        receiptLineTotal(unit, item.quantity) === toMinor(item.total)));
   return (
     <div
       ref={root}
@@ -439,19 +457,21 @@ function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
     >
       <Field
         label="Item"
+        hideLabel
         value={item.name}
         maxLength={160}
         placeholder="What was it?"
         onChange={(event) => update({ name: event.target.value })}
       />
-      <div className={styles.lineGrid}>
+      <div className={styles.sumGrid}>
         <Field
-          label="Quantity"
+          label="Qty"
           inputMode="decimal"
           value={item.quantity}
           invalid={!validQuantity(item.quantity)}
           onChange={(event) => reprice({ quantity: event.target.value })}
         />
+        <span aria-hidden="true">×</span>
         <Field
           label="Each"
           inputMode="decimal"
@@ -463,6 +483,7 @@ function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
           }
           onChange={(event) => reprice({ price: event.target.value })}
         />
+        <span aria-hidden="true">{addsUp ? "=" : ""}</span>
         <Field
           label="Line total"
           inputMode="decimal"
@@ -472,17 +493,20 @@ function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
           onChange={(event) => update({ total: event.target.value })}
         />
       </div>
-      <span className={styles.editorLabel}>Shared by</span>
-      <SharedBy item={item} onOpen={onAssign} />
+      <div className={styles.editorShare}>
+        <span className={styles.editorLabel}>Shared by</span>
+        <SharedBy item={item} onOpen={onAssign} showAmount={false} />
+      </div>
       <div className={styles.editorActions}>
         <DesignButton
-          variant="secondary"
+          variant="ghost"
+          icon="trash"
           className={styles.removeButton}
           onClick={onRemove}
         >
           Remove item
         </DesignButton>
-        <DesignButton variant="secondary" onClick={onDone}>
+        <DesignButton icon="check" onClick={onDone}>
           Done
         </DesignButton>
       </div>
@@ -504,12 +528,14 @@ function GuidedPhone({ sample }) {
   // Contents outlive `open`, so a closing sheet doesn't change mid-animation.
   const [sheet, setSheet] = useState({ open: false, type: null });
   const keyboardOpen = useKeyboardOpen();
+  const reducedMotion = useDesignReducedMotion();
+  const revealTimer = useRef(null);
+  useEffect(() => () => clearTimeout(revealTimer.current), []);
   const afterSheet = useRef(null);
   const sheetTrigger = useRef(null);
   const detailsTrigger = useRef(null);
   const extrasTrigger = useRef(null);
   const itemNodes = useRef(new Map());
-  const photoId = useId();
   const addButton = useRef(null);
   const lines = useRef(new Map());
   const nextId = useRef(1);
@@ -544,18 +570,20 @@ function GuidedPhone({ sample }) {
 
   // Bring a problem to the top of the screen, clear of the bottom bar.
   function reveal(find, focus) {
-    requestAnimationFrame(() => {
+    const still = reducedMotion !== false;
+    // Rows opening and closing move the target and can cut a scroll short, so
+    // wait for them to settle first.
+    const wait = still ? 0 : motionTiming.reveal * 1000 + 60;
+    clearTimeout(revealTimer.current);
+    revealTimer.current = setTimeout(() => {
       const node = find();
       if (!node) return;
-      const still = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
       node.scrollIntoView({
         block: "start",
         behavior: still ? "auto" : "smooth",
       });
       if (focus) node.focus({ preventScroll: true });
-    });
+    }, wait);
   }
   function goTo(target) {
     if (target.type === "item" || target.type === "people") {
@@ -653,7 +681,11 @@ function GuidedPhone({ sample }) {
   }
   function undoRemove() {
     const { item, index } = removed;
-    setState((now) => ({ ...now, items: now.items.toSpliced(index, 0, item) }));
+    setState((now) =>
+      now.items.some((row) => row.id === item.id)
+        ? now
+        : { ...now, items: now.items.toSpliced(index, 0, item) },
+    );
     setRemoved(null);
     requestAnimationFrame(() => lines.current.get(item.id)?.focus());
   }
@@ -677,8 +709,15 @@ function GuidedPhone({ sample }) {
   if (confirmed)
     return (
       <>
-        <PhoneHeader eyebrow="DONE" title="Added to the bill." />
-        <Confirmed draft={draft} />
+        <PhoneHeader title="Added to the bill" back={null} centered />
+        <ReviewDone
+          merchant={draft.merchant}
+          date={details.date}
+          payerId={details.payerId}
+          totalMinor={result.totalMinor}
+          shares={result.shares}
+          onReset={draft.reset}
+        />
       </>
     );
 
@@ -706,8 +745,9 @@ function GuidedPhone({ sample }) {
     <>
       <PhoneHeader
         eyebrow="ALMOST THERE"
-        title="Check the receipt."
+        title="Check the receipt"
         caption="Tap a line to fix it. Tap the names to share it."
+        back={<ScanIcon name="back" />}
       />
       <div className={styles.body}>
         <Disclosure
@@ -752,118 +792,119 @@ function GuidedPhone({ sample }) {
         <div className={styles.paper}>
           <div className={styles.paperHead}>
             <strong>ITEMS</strong>
-            <button
-              type="button"
-              className={styles.photoToggle}
-              aria-expanded={photoOpen}
-              aria-controls={photoId}
-              onClick={() => setPhotoOpen((open) => !open)}
+            <Collapsible.Root
+              className={styles.photo}
+              open={photoOpen}
+              onOpenChange={setPhotoOpen}
             >
-              {photoOpen ? "Hide receipt photo" : "View receipt photo"}
-            </button>
-            <div id={photoId} hidden={!photoOpen}>
-              <Image
-                src={receiptPhotoExample}
-                alt="Original receipt photo"
-                sizes="340px"
-                className={styles.photoLarge}
-              />
-            </div>
+              <Collapsible.Trigger asChild>
+                <DesignButton variant="ghost" icon="receipt">
+                  {photoOpen ? "Hide receipt photo" : "View receipt photo"}
+                </DesignButton>
+              </Collapsible.Trigger>
+              <Collapsible.Content className={styles.foldContent}>
+                <Image
+                  src={receiptPhotoExample}
+                  alt="Original receipt photo"
+                  sizes="340px"
+                  className={styles.photoLarge}
+                />
+              </Collapsible.Content>
+            </Collapsible.Root>
           </div>
           <ul className={styles.paperItems}>
-            {result.rows.map((item) => {
-              const line = (
-                <>
-                  <span>
-                    {item.quantity.trim() !== "1" && <em>{item.quantity}×</em>}
-                    {item.name || "New item"}
-                  </span>
-                  {item.flagged && (
-                    <span className={styles.checkBadge}>Check</span>
-                  )}
-                  <span className={styles.leader} aria-hidden="true" />
-                  <strong>{money(item.totalMinor)}</strong>
-                </>
-              );
-              return (
-                <li
+            <AnimatePresence initial={false}>
+              {result.rows.map((item) => (
+                <Reveal
+                  as="li"
                   key={item.id}
                   ref={(node) => {
                     if (node) itemNodes.current.set(item.id, node);
                     else itemNodes.current.delete(item.id);
                   }}
-                  className={cn(
-                    styles.revealTarget,
-                    editing !== item.id && styles.paperRow,
-                  )}
+                  className={styles.revealTarget}
                 >
-                  {editing === item.id ? (
-                    <LineEditor
-                      item={item}
-                      isNew={newItemId === item.id}
-                      onAssign={openAssign}
-                      update={(patch) => updateItem(item.id, patch)}
-                      onRemove={() => removeItem(item.id)}
-                      onDone={() => finishItem(item.id)}
-                    />
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        ref={(node) => {
-                          if (node) lines.current.set(item.id, node);
-                          else lines.current.delete(item.id);
-                        }}
-                        className={cn(
-                          styles.paperLine,
-                          item.invalid && styles.invalid,
-                        )}
-                        onClick={() => setEditing(item.id)}
-                        aria-label={`Edit ${item.name || "new item"}, ${money(item.totalMinor)}${item.flagged ? ", hard to read" : ""}`}
-                      >
-                        {line}
-                        <svg
-                          className={styles.editCue}
-                          width="15"
-                          height="15"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
-                        </svg>
-                      </button>
-                      <div className={styles.rowActions}>
-                        <SharedBy item={item} onOpen={openAssign} />
-                        {item.flagged && !item.invalid && (
-                          <button
-                            type="button"
-                            className={styles.looksRight}
-                            aria-label={`${item.name} looks right`}
-                            onClick={() => finishItem(item.id)}
+                  <AnimatePresence initial={false}>
+                    {editing === item.id ? (
+                      <Reveal key="edit">
+                        <LineEditor
+                          item={item}
+                          isNew={newItemId === item.id}
+                          onAssign={openAssign}
+                          update={(patch) => updateItem(item.id, patch)}
+                          onRemove={() => removeItem(item.id)}
+                          onDone={() => finishItem(item.id)}
+                        />
+                      </Reveal>
+                    ) : (
+                      <Reveal key="line">
+                        <div className={styles.paperRow}>
+                          <DesignButton
+                            variant="ghost"
+                            icon="pencil"
+                            ref={(node) => {
+                              if (node) lines.current.set(item.id, node);
+                              else lines.current.delete(item.id);
+                            }}
+                            className={cn(
+                              styles.lineButton,
+                              item.invalid && styles.invalid,
+                            )}
+                            onClick={() => setEditing(item.id)}
+                            aria-label={`Edit ${item.name || "new item"}, ${money(item.totalMinor)}${item.flagged ? ", hard to read" : ""}`}
                           >
-                            <span aria-hidden="true">✓</span> Looks right
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </li>
-              );
-            })}
+                            {(icon) => (
+                              <>
+                                <span>
+                                  {item.quantity.trim() !== "1" && (
+                                    <em>{item.quantity}×</em>
+                                  )}
+                                  {item.name || "New item"}
+                                </span>
+                                <span
+                                  className={styles.leader}
+                                  aria-hidden="true"
+                                />
+                                <strong>{money(item.totalMinor)}</strong>
+                                {icon}
+                              </>
+                            )}
+                          </DesignButton>
+                          <AnimatePresence initial={false}>
+                            {item.flagged && !item.invalid && (
+                              <Reveal key="flag">
+                                <div className={styles.flagNote}>
+                                  <span>Hard to read</span>
+                                  <DesignButton
+                                    variant="secondary"
+                                    icon="check"
+                                    aria-label={`${item.name} looks right`}
+                                    onClick={() => finishItem(item.id)}
+                                  >
+                                    Looks right
+                                  </DesignButton>
+                                </div>
+                              </Reveal>
+                            )}
+                          </AnimatePresence>
+                          <SharedBy item={item} onOpen={openAssign} />
+                        </div>
+                      </Reveal>
+                    )}
+                  </AnimatePresence>
+                </Reveal>
+              ))}
+            </AnimatePresence>
           </ul>
-          <button
+          <DesignButton
             ref={addButton}
-            type="button"
-            className={styles.addLine}
+            variant="ghost"
+            icon="plus"
+            className={styles.addItem}
             onClick={addItem}
           >
-            + Add a line
-          </button>
+            Add a line
+          </DesignButton>
           <Disclosure
             label="Tax, service & discount"
             summary={`${extrasSummary.join(" · ") || "None"}${extrasSummary.length ? ` · ${methodLabel}` : ""}`}
@@ -950,41 +991,62 @@ function GuidedPhone({ sample }) {
         className={cn(styles.confirmBar, styles.guidedConfirm)}
         data-compact={keyboardOpen || undefined}
       >
-        {undo}
-        <div aria-live="polite" className={styles.status}>
-          {result.target ? (
-            <button
-              type="button"
-              className={cn(
-                styles.match,
-                styles.matchWarn,
-                styles.statusButton,
-              )}
-              onClick={() => goTo(result.target)}
+        <AnimatePresence>{undo}</AnimatePresence>
+        <div className={styles.barPanel}>
+          <div aria-live="polite" className={styles.status}>
+            {result.target ? (
+              <DesignButton
+                variant="ghost"
+                icon="arrow"
+                className={styles.statusButton}
+                onClick={() => goTo(result.target)}
+              >
+                {(icon) => (
+                  <>
+                    <span className={styles.statusText}>{result.message}</span>
+                    <span className={styles.statusShow}>
+                      <span>Show</span> {icon}
+                    </span>
+                  </>
+                )}
+              </DesignButton>
+            ) : (
+              <p className={cn(styles.match, styles.matchGood)}>
+                <DrawnCheck size={14} />
+                {result.message}
+              </p>
+            )}
+          </div>
+          <div className={styles.barTotal}>
+            <span className={styles.srOnly}>Total</span>
+            <strong>
+              <AnimatedMoney
+                amountMinor={result.totalMinor}
+                currency={CURRENCY}
+              />
+            </strong>
+            {/* The live message above already says this to screen readers. */}
+            <small
+              aria-hidden="true"
+              className={cn(result.good && styles.barGood)}
             >
-              <span aria-hidden="true">!</span>
-              <span className={styles.statusText}>{result.message}</span>
-              <span className={styles.statusShow}>Show</span>
-            </button>
-          ) : (
-            <p className={cn(styles.match, styles.matchGood)}>
-              <span aria-hidden="true">✓</span>
-              {result.message}
-            </p>
-          )}
+              {result.good ? (
+                <>
+                  <DrawnCheck size={13} /> Matches receipt
+                </>
+              ) : (
+                "Total"
+              )}
+            </small>
+          </div>
+          <DesignButton
+            className={styles.barAdd}
+            disabled={!result.ready}
+            onClick={submit}
+          >
+            Add expense
+          </DesignButton>
         </div>
-        <div className={styles.barTotal}>
-          <span>Total</span>
-          <strong>
-            <AnimatedMoney
-              amountMinor={result.totalMinor}
-              currency={CURRENCY}
-            />
-          </strong>
-        </div>
-        <DesignButton icon="check" disabled={!result.ready} onClick={submit}>
-          Add expense
-        </DesignButton>
       </div>
       {sheet.type === "assign" && sheetItem && (
         <AssignSheet
@@ -1051,7 +1113,10 @@ export function GuidedReview() {
           Reset sample
         </DesignButton>
       </figcaption>
-      <section className={styles.phone} aria-label="Items first review preview">
+      <section
+        className={cn(styles.phone, styles.guided)}
+        aria-label="Items first review preview"
+      >
         <GuidedPhone key={`${sample}-${run}`} sample={sample} />
       </section>
     </figure>

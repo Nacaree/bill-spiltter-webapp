@@ -3,6 +3,7 @@
 import { Collapsible } from "radix-ui";
 import { AnimatedMoney } from "@/components/ui/animated-money";
 import { Avatar, CURRENCY, money, people } from "./receipt-review-parts";
+import { Chevron } from "./receipt-review-motion";
 import styles from "./receipt-review-concepts.module.css";
 
 const signed = (amountMinor) =>
@@ -17,20 +18,7 @@ function Summary({ person, paid, children, chevron }) {
         {paid && <small>Paid the bill</small>}
       </span>
       <strong>{children}</strong>
-      <svg
-        className={styles.foldChevron}
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={chevron ? "currentColor" : "none"}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      {chevron ? <Chevron /> : <span className={styles.chevronSpace} />}
     </>
   );
 }

@@ -887,6 +887,71 @@ button.detailChip::after {
 }
 
 /* 4 · Items first */
+/* Purple acts, yellow asks for a look, green confirms and red is an error.
+   Fills and text match the system's badges, alerts and person picker. */
+.guided {
+  --review-check-fill: #fff4dd;
+  --review-check-mark: #ffe6b3;
+  --review-check-line: #ecd29b;
+  --review-check-text: #835014;
+  --review-rule: color-mix(in srgb, var(--ds-muted) 35%, var(--ds-surface));
+}
+.guided .paper::before,
+.guided .foldTrigger {
+  background: var(--ds-surface);
+}
+.guided .paper .foldTrigger {
+  background: var(--ds-canvas);
+}
+.guided .foldWarn .foldTrigger {
+  background: var(--review-check-fill);
+}
+/* The badge would vanish on its own colour. */
+.guided .foldWarn .foldLabel > span > span {
+  background: var(--ds-surface);
+}
+.guided .foldWarn .foldLabel small {
+  color: var(--review-check-text);
+}
+/* Space divides the items; dashes only open and close the list. */
+.guided .paperItems {
+  border-bottom: 1px dashed var(--review-rule);
+  padding-bottom: 6px;
+}
+.guided .paperRow {
+  border: 0;
+  padding: 3px 0;
+}
+.guided .leader {
+  border: 0;
+}
+.guided :is(.paperHead, .paperTotals) {
+  border-color: var(--review-rule);
+}
+.guided .paperHead button span {
+  color: inherit;
+}
+.guided .matchGood > span {
+  background: #eaf5ef;
+}
+.guided .invalid strong,
+.guided .invalid > span:first-child,
+.guided .removeButton {
+  color: #b52b41;
+}
+.guided .editor input[aria-invalid="true"] {
+  border-color: #b52b41;
+}
+.guided .peach,
+.sheetBody .peach {
+  background: #f1e4df;
+  color: #795448;
+}
+.guided .green,
+.sheetBody .green {
+  background: #e2ece5;
+  color: #486654;
+}
 .featured {
   display: grid;
   grid-template-columns: minmax(0, 300px) minmax(0, 400px);
@@ -960,7 +1025,7 @@ button.detailChip::after {
   background: var(--ds-surface);
 }
 .foldWarn {
-  border-color: #e5b795;
+  border-color: var(--review-check-line);
 }
 .foldTrigger {
   display: flex;
@@ -976,9 +1041,6 @@ button.detailChip::after {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-.foldWarn .foldTrigger {
-  background: #fdf5ef;
 }
 .phone .foldTrigger:focus-visible {
   outline-offset: -3px;
@@ -1073,11 +1135,78 @@ button.detailChip::after {
   box-shadow: inset 0 0 0 1px var(--ds-brand);
 }
 .guidedField input[aria-invalid="true"] {
-  border-color: #a3352b;
+  border-color: #b52b41;
 }
-.guidedEditor {
-  gap: 12px;
-  padding: 14px;
+/* Written straight onto the receipt: no card, only ruled lines. */
+.paperItems .guidedEditor {
+  gap: 16px;
+  margin: 0;
+  border-radius: 0;
+  padding: 10px 0 20px;
+  background: none;
+  box-shadow: none;
+}
+.guidedEditor .guidedField {
+  gap: 0;
+}
+.guidedEditor .guidedField label {
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* Outranks the app-wide field styles in globals.css. */
+.phone.guided .guidedEditor .guidedField > input[id] {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid #8f8598;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.phone.guided .guidedEditor > .guidedField > input[id] {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.phone.guided .guidedEditor .sumGrid > :last-child > input[id] {
+  font-weight: 600;
+}
+.phone.guided .guidedEditor .guidedField > input[id]:focus {
+  border-color: var(--ds-brand);
+  box-shadow: 0 1px 0 var(--ds-brand);
+}
+.phone.guided .guidedEditor .guidedField > input[id][aria-invalid="true"] {
+  border-color: #b52b41;
+  box-shadow: 0 1px 0 #b52b41;
+}
+.sumGrid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.7fr) 10px minmax(0, 1.1fr) 10px
+    minmax(0, 1.2fr);
+  align-items: end;
+  gap: 10px;
+}
+.sumGrid > span {
+  color: var(--ds-muted);
+  font-size: 17px;
+  line-height: 44px;
+  text-align: center;
+}
+/* One ruled row, like the lines above it: label left, people right. */
+.editorShare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--ds-line);
+  padding-bottom: 8px;
+}
+.editorShare .editorLabel {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
 }
 .lineGrid {
   display: grid;
@@ -1092,34 +1221,6 @@ button.detailChip::after {
 .extrasGrid > :last-child {
   grid-column: 1 / -1;
 }
-.checkBadge {
-  display: inline-block;
-  margin-left: 8px;
-  border-radius: 999px;
-  padding: 2px 8px;
-  background: #fae4d6;
-  color: #8e5231;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-}
-.paperLine .checkBadge {
-  margin-left: 0;
-}
-.photoToggle {
-  min-height: 44px;
-  margin-bottom: -12px;
-  border: 0;
-  padding: 0 12px;
-  background: none;
-  color: var(--ds-brand-ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
 .photoLarge {
   width: 100%;
   height: auto;
@@ -1127,11 +1228,90 @@ button.detailChip::after {
   border-radius: 16px;
 }
 .guidedConfirm {
-  flex-wrap: wrap;
-  padding-top: 26px;
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--ds-canvas) 18px);
+  display: block;
+  padding: 0;
+  background: none;
   backdrop-filter: none;
+}
+.guidedConfirm > .barPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.barPanel .status {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.barPanel .match > svg {
+  flex: none;
+}
+.barTotal {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.barPanel .barTotal strong {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.barTotal small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ds-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.barTotal .barGood {
+  color: #23614d;
+  font-weight: 600;
+}
+.phone .barAdd {
+  /* The system's 22px corners fall just short of round at this height. */
+  border-radius: 999px;
+  padding-inline: 26px;
+  white-space: nowrap;
+}
+/* A white panel along the bottom, with warnings along its top edge. */
+.guidedConfirm > .barPanel {
+  overflow: hidden;
+  border-radius: 24px 24px 0 0;
+  background: var(--ds-surface);
+  box-shadow: 0 -8px 24px -10px #39234f2e;
+}
+.guidedConfirm .barTotal {
+  padding: 14px 14px max(16px, env(safe-area-inset-bottom)) 18px;
+}
+.guidedConfirm .barAdd {
+  margin: 14px 18px max(16px, env(safe-area-inset-bottom)) 0;
+}
+/* Sighted people get the short version beside the total instead. */
+.guidedConfirm:not([data-compact]) .status > p {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  clip-path: inset(50%);
+}
+.phone .guidedConfirm .statusButton {
+  border: 0;
+  border-radius: 0;
+  padding: 8px 18px;
+}
+.phone .guidedConfirm .statusButton:focus-visible {
+  outline-offset: -4px;
+}
+@container (max-width: 300px) {
+  .phone .barAdd {
+    padding-inline: 16px;
+  }
+  .guidedConfirm .barTotal {
+    padding-left: 14px;
+  }
+  .guidedConfirm .barAdd {
+    margin-right: 14px;
+  }
 }
 
 .revealTarget,
@@ -1139,158 +1319,313 @@ button.detailChip::after {
   /* Clears the studio's floating section links, three rows tall on phones. */
   scroll-margin-top: 176px;
 }
-.paperRow .checkBadge,
-.paperRow strong {
+.guidedEditor .editorActions {
+  align-items: center;
+  margin: 0;
+}
+.phone .guidedEditor .editorActions > button {
+  min-height: 44px;
   flex: none;
+  padding-inline: 20px;
   white-space: nowrap;
 }
-.guidedEditor .editorActions > button {
-  padding-inline: 8px;
-  white-space: nowrap;
+.phone .guidedEditor .editorActions > .removeButton {
+  /* Puts the bin itself, not its padding, on the left edge. */
+  margin-left: -14px;
+  padding-inline: 10px;
+}
+.phone .guidedEditor .removeButton:hover {
+  background: #b52b4112;
 }
 @container (max-width: 340px) {
-  .guidedEditor .lineGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .sumGrid {
+    gap: 5px;
   }
-  .guidedEditor .lineGrid > :last-child {
-    grid-column: 1 / -1;
+  .phone .guidedEditor .editorActions > button {
+    padding-inline: 14px;
+  }
+  .phone .paperRow .sharedBy {
+    gap: 6px;
+  }
+  .phone.guided .guidedEditor .sumGrid input[id] {
+    font-size: 16px;
   }
 }
 .guidedEditor:focus {
   outline: none;
 }
-.sharedBy {
-  display: inline-flex;
+/* DesignButton supplies the icon motion and press; these only place it. */
+.phone .sharedBy {
   min-height: 44px;
-  align-items: center;
   justify-self: start;
-  gap: 8px;
-  border: 0;
-  padding: 0 12px 0 0;
-  background: none;
-  color: var(--ds-brand-ink);
-  font: inherit;
+  margin-left: -10px;
+  padding: 0 10px;
   font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
 }
-.sharedBy .avatar {
-  width: 32px;
-  height: 32px;
-  font-size: 12px;
+.sharedBy .foldChevron {
+  width: 16px;
+  height: 16px;
+}
+.phone .sharedBy {
+  max-width: calc(100% + 20px);
+}
+.phone .paperRow .sharedBy {
+  padding-bottom: 14px;
+}
+.sharedBy .avatarStack {
+  flex: none;
+  margin-left: -2px;
+}
+.sharedBy .avatar,
+.avatarMore {
+  width: 28px;
+  height: 28px;
+  border-color: var(--ds-surface);
+  font-size: 10px;
+}
+.avatarMore {
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--ds-surface);
+  border-radius: 50%;
+  background: var(--ds-tint);
+  color: var(--ds-muted);
+  font-weight: var(--ds-weight-heading);
+  line-height: 1;
 }
 .sharedBy .avatarStack > span + span {
-  margin-left: -4px;
+  margin-left: -7px;
 }
-.rowActions {
+@container (max-width: 340px) {
+  .sharedBy .avatar,
+  .avatarMore {
+    width: 26px;
+    height: 26px;
+  }
+  .sharedBy .avatarStack > span + span {
+    margin-left: -5px;
+  }
+}
+/* Only a 320px phone: the words need the room more than the initials do. */
+@container (max-width: 300px) {
+  .sharedBy .avatarStack {
+    display: none;
+  }
+}
+/* Each row's tap area is taller than its text on one side, so the highlight
+   and focus ring are drawn around the text instead of the whole button. */
+.phone .paperRow :is(.lineButton, .sharedBy) {
+  position: relative;
+  isolation: isolate;
+  outline: none;
+}
+.phone .paperRow :is(.lineButton, .sharedBy):hover {
+  background: none;
+}
+.paperRow :is(.lineButton, .sharedBy)::before {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  left: 0;
+  height: 36px;
+  border-radius: 18px;
+  content: "";
+  pointer-events: none;
+  transition: background-color 160ms;
+}
+.paperRow .lineButton::before {
+  bottom: -1px;
+}
+.paperRow .sharedBy::before {
+  top: -4px;
+}
+.paperRow :is(.lineButton, .sharedBy):focus-visible::before {
+  outline: 2px solid var(--ds-brand);
+}
+.sharedBy .avatar,
+.avatarMore {
+  transition: border-color 160ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .paperRow :is(.lineButton, .sharedBy):hover::before {
+    background: var(--ds-canvas);
+  }
+  .phone .guidedEditor .sharedBy:hover {
+    background: var(--ds-canvas);
+  }
+  /* The rings are gaps between faces, so they take the highlight's colour. */
+  .sharedBy:hover :is(.avatar, .avatarMore) {
+    border-color: var(--ds-canvas);
+  }
+}
+/* A long row shortens its names; it never widens the receipt. */
+.guided :is(.paper, .paperItems, .paperRow, .guidedEditor) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sharedNames {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sharedBy:not(.sharedByEmpty) .sharedNames {
+  color: var(--ds-text);
+  font-weight: 500;
+}
+.sharedEach {
+  flex: none;
+  color: var(--ds-muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sharedEach::before {
+  content: "· ";
+}
+.phone .sharedByEmpty {
+  color: var(--review-check-text);
+}
+.phone .lineButton {
+  width: calc(100% + 20px);
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
+  margin-inline: -10px;
+  /* Sits low, and the people below sit high, so each pair reads as one. */
+  padding: 15px 10px 6px;
+  color: var(--ds-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.lineButton em {
+  margin-right: 6px;
+  color: var(--ds-brand-ink);
+  font-style: normal;
+  font-weight: 600;
+}
+.lineButton strong {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lineButton [data-icon] {
+  color: #8f8598;
+}
+.lineButton [data-icon] svg {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lineButton:hover [data-icon] {
+    color: var(--ds-brand-ink);
+  }
+}
+.flagNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 6px;
+  border-radius: var(--ds-control-radius);
+  padding: 4px 4px 4px 14px;
+  background: var(--review-check-fill);
+  color: var(--review-check-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.phone .flagNote > button {
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  font-size: 13px;
+}
+.flagNote > * {
+  flex: none;
+  white-space: nowrap;
+}
+@container (max-width: 340px) {
+  .statusShow > span:first-child,
+  .flagNote [data-icon] {
+    display: none;
+  }
+  .phone .flagNote > button {
+    padding-inline: 14px;
+  }
+}
+.phone .addItem {
+  justify-self: start;
+  margin-left: -10px;
+  padding: 0 12px 0 10px;
+}
+.photo {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+}
+.chevronSpace {
+  width: 18px;
+}
+.foldLabel > span {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  column-gap: 12px;
+  gap: 6px 8px;
 }
-.looksRight {
-  min-height: 44px;
-  border: 1px solid #b9d3c3;
-  border-radius: 999px;
-  padding: 0 14px;
-  background: #f0f7f2;
-  color: #23614d;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.editCue {
-  flex: none;
-  transform: translateY(2px);
-  color: var(--ds-brand-ink);
-}
-.sharedByEmpty {
-  color: #8e5231;
-}
-.guidedEditor .sharedBy {
-  min-height: 48px;
-  justify-self: stretch;
-  border: 1px solid #b4aaba;
-  border-radius: var(--ds-control-radius);
-  padding: 0 14px;
-}
-.guidedEditor .sharedBy > :last-child {
-  margin-left: auto;
-}
-.tick {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  place-items: center;
-  border: 1px solid #b4aaba;
-  border-radius: 50%;
-  background: var(--ds-surface);
-  color: transparent;
-}
-[aria-checked="true"] > .tick,
-[aria-checked="mixed"] > .tick {
-  border-color: var(--ds-brand);
-  background: var(--ds-brand);
-  color: var(--ds-brand-text);
-}
-.guidedConfirm .status {
-  grid-template-columns: minmax(0, 1fr);
-  flex-basis: 100%;
+.phone .guidedEditor .sharedBy {
   min-width: 0;
+  /* Puts the arrow itself, not its padding, on the right edge. */
+  margin: 0 -16px 0 0;
+  font-size: 14px;
 }
 .status > p {
   min-height: 44px;
   line-height: 1.4;
 }
-.statusButton {
+.phone .statusButton {
   width: 100%;
   min-height: 44px;
-  border: 1px solid #e5b795;
+  justify-content: flex-start;
+  border-color: var(--review-check-line);
   border-radius: 16px;
   padding: 6px 12px;
-  background: #fdf5ef;
-  font: inherit;
+  background: var(--review-check-fill);
+  color: var(--review-check-text);
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
   text-align: left;
-  cursor: pointer;
 }
-.match > .statusText,
-.match > .statusShow {
-  display: block;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: none;
-  font-size: 12px;
-}
-.match > .statusText {
+.statusText {
   min-width: 0;
   flex: 1;
+  text-wrap: balance;
 }
-.match > .statusShow {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.statusShow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 /* The keyboard is up: one short row, with adding left for afterwards. */
-.guidedConfirm[data-compact] {
-  flex-wrap: nowrap;
-  padding-block: 18px 6px;
+.guidedConfirm[data-compact] > .barPanel {
+  display: flex;
+  gap: 12px;
+  padding: 6px 18px;
 }
 .guidedConfirm[data-compact] .status {
   flex: 1;
+}
+.phone .guidedConfirm[data-compact] .statusButton {
+  border-radius: 16px;
+  padding: 6px 12px;
 }
 .guidedConfirm[data-compact] .statusText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.guidedConfirm[data-compact] > button,
-.guidedConfirm[data-compact] .barTotal > span {
+.guidedConfirm[data-compact] .barTotal {
+  flex: none;
+  padding: 0;
+}
+.guidedConfirm[data-compact] :is(.barAdd, .barTotal small) {
   display: none;
 }
 
@@ -1298,18 +1633,19 @@ button.detailChip::after {
 .confirmBar > .undo {
   position: absolute;
   right: 18px;
-  bottom: calc(100% - 10px);
+  bottom: calc(100% + 8px);
   left: 18px;
   display: flex;
   min-height: 52px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  border: 1px solid var(--ds-line);
   border-radius: 18px;
   padding: 4px 6px 4px 18px;
-  background: var(--ds-text);
-  color: #fff;
-  box-shadow: 0 10px 24px -12px #21132f80;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  box-shadow: 0 10px 24px -10px #21132f4d;
   font-size: 14px;
 }
 .undo p {
@@ -1322,20 +1658,12 @@ button.detailChip::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.undo button {
-  min-width: 72px;
+.confirmBar .undo > button {
   min-height: 44px;
   flex: none;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  color: #e3ccf5;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 0 14px 0 12px;
 }
-.undo button:focus-visible {
-  outline-color: #fff;
+.confirmBar .undo > button:focus-visible {
   outline-offset: -3px;
 }
 
@@ -1349,9 +1677,6 @@ button.detailChip::after {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.breakdownList > li + li {
-  border-top: 1px solid var(--ds-line);
 }
 .breakdownRow {
   display: grid;
@@ -1409,6 +1734,46 @@ button.breakdownRow {
   font-variant-numeric: tabular-nums;
 }
 
+.guided .body {
+  padding-bottom: 20px;
+}
+.guided .sharesBlock h5 {
+  margin-bottom: 2px;
+}
+.guided .sharesHint {
+  margin-bottom: 8px;
+}
+/* The focus ring clears the face and arrow, which reach the row's edges. */
+.guided .breakdownRow {
+  position: relative;
+  min-height: 56px;
+  padding-block: 8px;
+}
+.phone.guided .breakdownRow:focus-visible {
+  outline: none;
+}
+.guided .breakdownRow:focus-visible::before {
+  position: absolute;
+  border-radius: 18px;
+  outline: 2px solid var(--ds-brand);
+  content: "";
+  inset: 2px -10px;
+  pointer-events: none;
+}
+.guided .breakdownRow .avatar {
+  margin-left: -2px;
+}
+/* Puts the arrow itself, not its box, on the right edge. */
+.guided .breakdownRow > .foldChevron {
+  margin-right: -6px;
+}
+.guided .breakdown {
+  padding-right: 24px;
+}
+.phone .paperRow .lineButton:focus-visible {
+  z-index: 1;
+}
+
 /* Sheets */
 .sheetBody {
   min-height: 0;
@@ -1423,43 +1788,40 @@ button.breakdownRow {
 }
 .sheetPeople li {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
   border-top: 1px solid var(--ds-line);
 }
-.sheetPerson {
+/* The system checkbox, opened out from a pill into a full-width row. */
+.sheetBody :is(.sheetEveryone, li) > label {
   display: flex;
   min-width: 0;
   min-height: 60px;
   flex: 1;
-  align-items: center;
-  gap: 12px;
+  gap: 14px;
   border: 0;
+  border-radius: 14px;
   padding: 8px 4px;
   background: none;
-  color: var(--ds-text);
-  font: inherit;
   font-size: 16px;
-  text-align: left;
-  cursor: pointer;
 }
-.sheetPerson > span:nth-last-child(2) {
+.sheetBody :is(.sheetEveryone, li) > label:has(:focus-visible) {
+  outline: 2px solid var(--ds-brand-ink);
+  outline-offset: -3px;
+}
+.sheetBody label > span:last-child {
+  display: flex;
   min-width: 0;
-  flex: 1;
+  align-items: center;
+  gap: 12px;
   overflow-wrap: anywhere;
 }
-.sheetEveryone {
-  width: 100%;
+.sheetEveryone > label {
   font-weight: 600;
 }
-.sheetOnly {
+.sheetPeople .sheetOnly {
   min-width: 64px;
-  border: 0;
-  background: none;
-  color: var(--ds-brand-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  padding-inline: 10px;
 }
 .sheetBody button:focus-visible {
   outline: 2px solid var(--ds-brand-ink);
@@ -1487,6 +1849,137 @@ button.breakdownRow {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The arrow's own margin would push it right of the title. */
+.guided .back svg {
+  display: block;
+  margin-left: -3px;
+}
+/* The bill's name and the title read as a pair, then a clear step to the tick. */
+.topBarCentered {
+  padding-top: 56px;
+  line-height: 1;
+}
+.headingCentered {
+  padding-top: 12px;
+  text-align: center;
+}
+.phone .headingCentered h4 {
+  margin: 0;
+}
+
+/* Items first, added */
+.done {
+  display: grid;
+  gap: 16px;
+  padding: 26px 18px 24px;
+}
+.doneHero {
+  position: relative;
+  padding-top: 40px;
+}
+/* Sits across the receipt's top edge. */
+.doneMark {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(50% - 42px);
+}
+.confirmationMark {
+  display: grid;
+  width: 84px;
+  height: 84px;
+  place-items: center;
+  isolation: isolate;
+  color: var(--ds-surface);
+}
+.confirmationMark > * {
+  grid-area: 1 / 1;
+}
+.confirmationMark > .confirmationNotch,
+.confirmationMark > .confirmationSeal,
+.confirmationMark > .confirmationRing {
+  z-index: -1;
+  width: 94px;
+  height: 94px;
+  margin: -5px;
+  overflow: visible;
+}
+/* The page colour, so the receipt looks cut away around the seal. */
+.confirmationNotch {
+  color: var(--ds-canvas);
+}
+.confirmationSeal {
+  filter: drop-shadow(0 2px 3px #1d534259);
+}
+.confirmationRing {
+  color: #23614d;
+}
+.doneReceipt {
+  gap: 0;
+  padding: 62px 20px 30px;
+}
+.doneSummary {
+  padding-bottom: 24px;
+  border-bottom: 1px dashed var(--review-rule);
+  text-align: center;
+}
+.doneSummary strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.doneSummary .doneAmount {
+  margin-top: 8px;
+  font-size: clamp(42px, 15cqw, 56px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.doneSummary .doneMeta {
+  margin-top: 10px;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+.doneReceipt h5 {
+  margin-top: 22px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.doneReceipt ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.doneReceipt li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.doneReceipt li + li {
+  border-top: 1px solid var(--ds-line);
+}
+.doneReceipt small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ds-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.doneReceipt li > strong {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Animated digits sit high in their line box; centre them on the name. */
+.breakdownRow > strong {
+  display: flex;
+  align-items: center;
 }
 
 /* Confirmed */
