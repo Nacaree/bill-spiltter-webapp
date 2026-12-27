@@ -32,10 +32,6 @@ afterEach(() => {
 const button = (name) => screen.getByRole("button", { name });
 const sheetClosed = () =>
   waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-function openCheckSample() {
-  render(<GuidedReview />);
-  fireEvent.click(button("Needs a check"));
-}
 
 it("assigns one item to one person and returns focus", async () => {
   render(<GuidedReview />);
@@ -71,52 +67,6 @@ it("opens the people sheet from the unassigned warning", async () => {
   expect(button("Add expense")).toBeDisabled();
   fireEvent.click(button(/1 item still needs someone/));
   expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Fish amok");
-});
-
-it("makes a mismatched total a choice, and Fix items opens the flagged line", async () => {
-  openCheckSample();
-  fireEvent.click(button("Add expense"));
-  const dialog = screen.getByRole("dialog", {
-    name: "The receipt says $5.00 more",
-  });
-  expect(within(dialog).getByText("$44.90")).toBeVisible();
-  expect(within(dialog).getByText("$49.90")).toBeVisible();
-  fireEvent.click(button("Fix items"));
-  const editor = await screen.findByRole("group", {
-    name: "Edit Morning glory",
-  });
-  // The editor itself is focused, not a field that would raise the keyboard.
-  await waitFor(() => expect(editor).toHaveFocus());
-  expect(screen.queryByText("Added to the bill")).toBeNull();
-});
-
-it("adds a mismatched receipt only after choosing to share the difference", async () => {
-  openCheckSample();
-  fireEvent.click(button("Add expense"));
-  fireEvent.click(button("Share the $5.00 anyway"));
-  expect(await screen.findByText("Added to the bill")).toBeVisible();
-  // Nary paid $49.90 and keeps a $16.65 share.
-  expect(screen.getByText("Paid · gets back $33.25")).toBeVisible();
-  expect(screen.getAllByText("Owes Nary")).toHaveLength(2);
-});
-
-it("leads from a warning to the charges, then to the unclear line", async () => {
-  openCheckSample();
-  const charges = button(/^Tax, service & discount/);
-  fireEvent.click(charges);
-  expect(charges).toHaveAttribute("aria-expanded", "false");
-  fireEvent.click(button(/The printed total is \$5.00 more/));
-  await waitFor(() => expect(charges).toHaveFocus());
-  expect(charges).toHaveAttribute("aria-expanded", "true");
-  fireEvent.change(screen.getByLabelText("Printed total"), {
-    target: { value: "44.90" },
-  });
-  fireEvent.click(button(/1 line was hard to read/));
-  expect(
-    screen.getByRole("group", { name: "Edit Morning glory" }),
-  ).toBeVisible();
-  fireEvent.click(button("Done"));
-  expect(screen.getByText("Everything matches the receipt.")).toBeVisible();
 });
 
 it("starts typing straight away only for a new item", () => {
@@ -170,15 +120,6 @@ it("lets the undo message expire", async () => {
   }
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull(),
-  );
-});
-
-it("clears a flagged line without opening it", async () => {
-  openCheckSample();
-  fireEvent.click(button("Morning glory looks right"));
-  expect(screen.queryByRole("group", { name: /^Edit/ })).toBeNull();
-  await waitFor(() =>
-    expect(screen.queryByRole("button", { name: /looks right/ })).toBeNull(),
   );
 });
 

@@ -87,6 +87,10 @@ their default animation definitions and a shared interaction wrapper.
   (`https://github.com/lucide-icons/lucide/tree/main/icons`) unchanged.
   [ISC license](lucide-LICENSE.txt). The lid lifts 1.5px and settles over 600ms, a
   local animation that honors reduced motion.
+- **Things to check (December 27, 2026):** circle-alert was fetched from the
+  official Animate UI registry at
+  `https://animate-ui.com/r/icons-lucide-circle-alert.json`. The same license and
+  TypeScript-only adaptation apply. The receipt review bar keeps it still.
 
 Adaptations: TypeScript annotations were removed with esbuild, files are formatted
 with the project formatter, and Lucide's `@/lib/utils` import points to the existing

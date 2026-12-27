@@ -27,7 +27,13 @@ import {
 } from "./receipt-review-parts";
 import { ScanIcon } from "./receipt-scan-icon";
 import { Chevron, DrawnCheck, Reveal, Rise } from "./receipt-review-motion";
-import { AssignSheet, MismatchSheet } from "./receipt-review-sheets";
+import { AssignSheet } from "./receipt-review-sheets";
+import {
+  checksLabel,
+  CheckTray,
+  mismatchKey,
+  reviewChecks,
+} from "./receipt-review-checks";
 import { ReviewDone } from "./receipt-review-done";
 import { ShareBreakdown } from "./receipt-review-shares";
 import { useDesignReducedMotion } from "./use-design-reduced-motion";
@@ -258,7 +264,6 @@ function review({ items, extras, method, custom, details }) {
   const expected = itemTotal + amounts.tax + amounts.service - amounts.discount;
   const difference = amounts.total - expected;
   const subtotalDifference = itemTotal - amounts.subtotal;
-  const flagged = rows.filter((row) => row.flagged);
   const ready = Boolean(details.date);
   const done = {
     ...base,
@@ -273,12 +278,10 @@ function review({ items, extras, method, custom, details }) {
       message: "Choose a date.",
       target: { type: "details" },
     };
+  // These don't block the expense; `reviewChecks` asks about them.
   if (difference !== 0)
     return {
       ...done,
-      extrasNeedCheck: true,
-      message: `The printed total is ${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"}.`,
-      target: { type: "extras" },
       mismatch: {
         kind: "total",
         linesMinor: expected,
@@ -288,21 +291,13 @@ function review({ items, extras, method, custom, details }) {
   if (subtotalDifference !== 0)
     return {
       ...done,
-      extrasNeedCheck: true,
-      message: `Items are ${money(Math.abs(subtotalDifference))} ${subtotalDifference > 0 ? "over" : "under"} the printed subtotal.`,
-      target: { type: "extras" },
       mismatch: {
         kind: "subtotal",
         linesMinor: itemTotal,
         printedMinor: amounts.subtotal,
       },
     };
-  if (flagged.length)
-    return {
-      ...done,
-      message: `${flagged.length} line${flagged.length > 1 ? "s were" : " was"} hard to read. Take a quick look.`,
-      target: { type: "item", id: flagged[0].id },
-    };
+  if (rows.some((row) => row.flagged)) return done;
   return { ...done, good: true, message: "Everything matches the receipt." };
 }
 
@@ -390,6 +385,7 @@ function SharedBy({ item, onOpen, showAmount = true }) {
 }
 
 const UNDO_MS = 8000;
+const DOUBLE_TAP_MS = 500;
 
 function UndoRemoval({ name, onUndo, onExpire }) {
   const [held, setHeld] = useState(false);
@@ -521,27 +517,40 @@ function GuidedPhone({ sample }) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [extrasOpen, setExtrasOpen] = useState(
-    () => review(startingDraft(sample)).extrasNeedCheck,
-  );
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const [acceptedKey, setAcceptedKey] = useState(null);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [removed, setRemoved] = useState(null); // { item, index } until undone
   // Contents outlive `open`, so a closing sheet doesn't change mid-animation.
-  const [sheet, setSheet] = useState({ open: false, type: null });
+  const [sheet, setSheet] = useState({ open: false, itemId: null });
   const keyboardOpen = useKeyboardOpen();
   const reducedMotion = useDesignReducedMotion();
   const revealTimer = useRef(null);
   useEffect(() => () => clearTimeout(revealTimer.current), []);
-  const afterSheet = useRef(null);
   const sheetTrigger = useRef(null);
   const detailsTrigger = useRef(null);
   const extrasTrigger = useRef(null);
   const itemNodes = useRef(new Map());
   const addButton = useRef(null);
+  const checksNode = useRef(null);
+  const confirmButton = useRef(null);
+  const justAnswered = useRef(false);
   const lines = useRef(new Map());
   const nextId = useRef(1);
   const result = useMemo(() => review(state), [state]);
   const { details, extras, method, custom } = state;
   const category = getExpenseCategory(details.category);
+  const checks = reviewChecks(result, {
+    acceptedKey,
+    custom: method === "custom",
+  });
+  const amountCheck = checks.find((check) => check.type === "amount");
+  const allChecked = result.ready && !checks.length;
+  const statusMessage = checks.length
+    ? `${checksLabel(checks.length)}.`
+    : allChecked && !result.good
+      ? "All checked."
+      : result.message;
 
   const setDetail = (patch) =>
     setState((now) => ({ ...now, details: { ...now.details, ...patch } }));
@@ -564,7 +573,9 @@ function GuidedPhone({ sample }) {
       setPhotoOpen(false);
       setConfirmed(false);
       setDetailsOpen(false);
-      setExtrasOpen(review(startingDraft(sample)).extrasNeedCheck);
+      setExtrasOpen(false);
+      setAcceptedKey(null);
+      setTrayOpen(false);
     },
   };
 
@@ -606,35 +617,53 @@ function GuidedPhone({ sample }) {
 
   function openAssign(item, trigger) {
     sheetTrigger.current = trigger;
-    setSheet({ open: true, type: "assign", itemId: item.id });
+    setSheet({ open: true, itemId: item.id });
   }
-  function closeSheet(next = null) {
-    afterSheet.current = next;
+  function closeSheet() {
     setSheet((now) => ({ ...now, open: false }));
   }
-  // Follow-ups wait for the sheet to leave, so focus and scroll aren't undone.
   function handleSheetClosed(event) {
     event.preventDefault();
-    const next = afterSheet.current;
-    afterSheet.current = null;
-    if (next) return next();
     const target = sheetTrigger.current?.isConnected
       ? sheetTrigger.current
       : addButton.current;
     target?.focus({ preventScroll: true });
   }
-  function submit(event) {
-    if (!result.mismatch) return setConfirmed(true);
-    sheetTrigger.current = event.currentTarget;
-    setSheet({ open: true, type: "mismatch", mismatch: result.mismatch });
+  function answerCheck(check, answer) {
+    // The next question lands under the same finger, so a double tap mustn't
+    // answer that one too.
+    if (justAnswered.current) return;
+    justAnswered.current = true;
+    setTimeout(() => {
+      justAnswered.current = false;
+    }, DOUBLE_TAP_MS);
+    if (answer === "edit") {
+      setTrayOpen(false);
+      return goTo(
+        check.item ? { type: "item", id: check.item.id } : { type: "extras" },
+      );
+    }
+    if (check.item) updateItem(check.item.id, { flagged: false });
+    else if (answer === "keep") setAcceptedKey(mismatchKey(result.mismatch));
+    else
+      setState((now) => ({
+        ...now,
+        extras: { ...now.extras, ...check.fix.extras },
+      }));
+    // The answered question leaves, so hand focus to the next step.
+    const last = checks.length === 1;
+    if (last) setTrayOpen(false);
+    requestAnimationFrame(() =>
+      (last ? confirmButton : checksNode).current?.focus({
+        preventScroll: true,
+      }),
+    );
   }
-  function fixMismatch() {
-    // A line the scanner struggled with is the likeliest culprit.
-    const flagged = result.rows.find((row) => row.flagged);
-    const target = flagged
-      ? { type: "item", id: flagged.id }
-      : { type: "extras" };
-    closeSheet(() => goTo(target));
+  // An amount in doubt needs an answer before the expense is added.
+  function submit() {
+    if (!amountCheck) return setConfirmed(true);
+    setTrayOpen(true);
+    requestAnimationFrame(() => checksNode.current?.focus());
   }
 
   function addItem() {
@@ -865,28 +894,15 @@ function GuidedPhone({ sample }) {
                                   className={styles.leader}
                                   aria-hidden="true"
                                 />
-                                <strong>{money(item.totalMinor)}</strong>
+                                <strong
+                                  className={cn(item.flagged && styles.marked)}
+                                >
+                                  {money(item.totalMinor)}
+                                </strong>
                                 {icon}
                               </>
                             )}
                           </DesignButton>
-                          <AnimatePresence initial={false}>
-                            {item.flagged && !item.invalid && (
-                              <Reveal key="flag">
-                                <div className={styles.flagNote}>
-                                  <span>Hard to read</span>
-                                  <DesignButton
-                                    variant="secondary"
-                                    icon="check"
-                                    aria-label={`${item.name} looks right`}
-                                    onClick={() => finishItem(item.id)}
-                                  >
-                                    Looks right
-                                  </DesignButton>
-                                </div>
-                              </Reveal>
-                            )}
-                          </AnimatePresence>
                           <SharedBy item={item} onOpen={openAssign} />
                         </div>
                       </Reveal>
@@ -968,7 +984,17 @@ function GuidedPhone({ sample }) {
           <dl className={styles.paperTotals}>
             <div className={styles.paperTotal}>
               <dt>TOTAL USD</dt>
-              <dd>{money(result.totalMinor)}</dd>
+              <dd>
+                <span
+                  className={
+                    amountCheck && result.mismatch.kind === "total"
+                      ? styles.marked
+                      : undefined
+                  }
+                >
+                  {money(result.totalMinor)}
+                </span>
+              </dd>
             </div>
           </dl>
         </div>
@@ -984,8 +1010,9 @@ function GuidedPhone({ sample }) {
         </section>
       </div>
       <p role="status" className={styles.srOnly}>
-        {removed &&
-          `${removed.item.name.trim() || "Item"} removed. Undo is available.`}
+        {removed
+          ? `${removed.item.name.trim() || "Item"} removed. Undo is available.`
+          : statusMessage}
       </p>
       <div
         className={cn(styles.confirmBar, styles.guidedConfirm)}
@@ -993,8 +1020,16 @@ function GuidedPhone({ sample }) {
       >
         <AnimatePresence>{undo}</AnimatePresence>
         <div className={styles.barPanel}>
-          <div aria-live="polite" className={styles.status}>
-            {result.target ? (
+          <div className={styles.status}>
+            {checks.length > 0 ? (
+              <CheckTray
+                ref={checksNode}
+                checks={checks}
+                open={trayOpen && !keyboardOpen}
+                onOpenChange={setTrayOpen}
+                onAnswer={answerCheck}
+              />
+            ) : result.target ? (
               <DesignButton
                 variant="ghost"
                 icon="arrow"
@@ -1011,35 +1046,40 @@ function GuidedPhone({ sample }) {
                 )}
               </DesignButton>
             ) : (
-              <p className={cn(styles.match, styles.matchGood)}>
+              <p
+                aria-hidden="true"
+                className={cn(styles.match, styles.matchGood)}
+              >
                 <DrawnCheck size={14} />
-                {result.message}
+                {statusMessage}
               </p>
             )}
           </div>
           <div className={styles.barTotal}>
             <span className={styles.srOnly}>Total</span>
+            {/* The hidden status above already says this to screen readers. */}
+            <small
+              aria-hidden="true"
+              className={cn(allChecked && styles.barGood)}
+            >
+              {allChecked ? (
+                <>
+                  <DrawnCheck size={13} />{" "}
+                  {result.good ? "Matches receipt" : "All checked"}
+                </>
+              ) : (
+                "Total"
+              )}
+            </small>
             <strong>
               <AnimatedMoney
                 amountMinor={result.totalMinor}
                 currency={CURRENCY}
               />
             </strong>
-            {/* The live message above already says this to screen readers. */}
-            <small
-              aria-hidden="true"
-              className={cn(result.good && styles.barGood)}
-            >
-              {result.good ? (
-                <>
-                  <DrawnCheck size={13} /> Matches receipt
-                </>
-              ) : (
-                "Total"
-              )}
-            </small>
           </div>
           <DesignButton
+            ref={confirmButton}
             className={styles.barAdd}
             disabled={!result.ready}
             onClick={submit}
@@ -1048,7 +1088,7 @@ function GuidedPhone({ sample }) {
           </DesignButton>
         </div>
       </div>
-      {sheet.type === "assign" && sheetItem && (
+      {sheetItem && (
         <AssignSheet
           open={sheet.open}
           onOpenChange={(open) => !open && closeSheet()}
@@ -1057,17 +1097,6 @@ function GuidedPhone({ sample }) {
           peopleIds={sheetItem.peopleIds}
           onChange={(peopleIds) => updateItem(sheetItem.id, { peopleIds })}
           onDone={() => closeSheet()}
-        />
-      )}
-      {sheet.type === "mismatch" && (
-        <MismatchSheet
-          open={sheet.open}
-          onOpenChange={(open) => !open && closeSheet()}
-          onCloseAutoFocus={handleSheetClosed}
-          mismatch={sheet.mismatch}
-          custom={method === "custom"}
-          onFix={fixMismatch}
-          onAccept={() => closeSheet(() => setConfirmed(true))}
         />
       )}
     </>
@@ -1085,8 +1114,8 @@ export function GuidedReview() {
         <h3>Items first</h3>
         <p>
           Items and who shared them stay front and centre. The receipt details
-          and the extras each fold into one row, and the extras open by
-          themselves when the totals don’t add up.
+          and the extras each fold into one row. When the scan isn’t sure, the
+          bottom bar asks one question at a time.
         </p>
         <div
           className={styles.sampleSwitch}
