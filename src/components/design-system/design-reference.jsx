@@ -16,6 +16,7 @@ import {
 import { FormShowcase } from "./form-showcase";
 import { AddBillShowcase } from "./add-bill-showcase";
 import { ReceiptScanShowcase } from "./receipt-scan-showcase";
+import { ReceiptReviewConcepts } from "./receipt-review-concepts";
 import { ExpensesShowcase } from "./expenses-showcase";
 import { SettleConcepts } from "./settle-concepts";
 import { DatePickerShowcase } from "./date-picker-showcase";
@@ -275,6 +276,7 @@ export function DesignReference() {
           <a href="#add-to-bill">Add to bill</a>
           <a href="#receipt-scanning">Receipt scanning</a>
           <a href="#receipt-loading">Scanning motion</a>
+          <a href="#receipt-review">Receipt review</a>
           <a href="#expenses-page">Expenses page</a>
           <a href="#expense-drawer">Expense drawers</a>
           <a href="#expense-search">Expense search</a>
@@ -692,9 +694,17 @@ export function DesignReference() {
               />
               <ReceiptScanShowcase />
             </section>
-            <section id="settle-screen" className={styles.section}>
+            <section id="receipt-review" className={styles.section}>
               <SectionHeading
                 number="11"
+                title="Checking the receipt, beautifully"
+                description="Four premium Review screens. Fix a line, choose who shared it, and add the expense."
+              />
+              <ReceiptReviewConcepts />
+            </section>
+            <section id="settle-screen" className={styles.section}>
+              <SectionHeading
+                number="12"
                 title="Settling up, six ways"
                 description="Atelier Orbit is the chosen Settle screen; the other five stay for comparison. Switch who’s looking and how many are at the table, then pay, pay part of it, or undo."
               />

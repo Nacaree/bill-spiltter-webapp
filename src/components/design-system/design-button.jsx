@@ -15,6 +15,8 @@ import { House } from "./icons/animate-ui/house";
 import { Wallet } from "./icons/animate-ui/wallet";
 import { Users } from "./icons/animate-ui/users";
 import { Ellipsis } from "./icons/animate-ui/ellipsis";
+import { ReceiptText } from "./icons/receipt-text";
+import { Trash } from "./icons/trash";
 import styles from "./system.module.css";
 
 const icons = {
@@ -30,6 +32,8 @@ const icons = {
   wallet: Wallet,
   people: Users,
   menu: Ellipsis,
+  receipt: ReceiptText,
+  trash: Trash,
 };
 
 export function DesignButton({

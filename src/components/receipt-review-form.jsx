@@ -60,6 +60,9 @@ export function ReceiptReviewForm({
   confirmationKey,
   scan,
   previewActions,
+  showDescription = true,
+  // The studio, where tipping is not customary, reuses this field for service.
+  tipLabel = "Tip",
 }) {
   const router = useRouter();
   const prefix = useId();
@@ -114,6 +117,8 @@ export function ReceiptReviewForm({
       ? ""
       : inputMoney(scan.total_minor, bill.currency),
   );
+  const tipWord = tipLabel.toLowerCase();
+  const allocationLabel = `Allocate tax, ${tipWord}, discount, and rounding difference`;
   const [summaryInputs, setSummaryInputs] = useState(() => ({
     subtotal: inputMoney(
       scan.subtotal_minor ??
@@ -355,18 +360,20 @@ export function ReceiptReviewForm({
         <input type="hidden" name="itemCount" value={items.length} />
 
         <div className={`grid min-w-0 gap-5 ${reviewColumns}`}>
-          <label className="text-foreground grid min-w-0 gap-2 text-sm font-semibold">
-            Expense description
-            <input
-              name="description"
-              defaultValue={
-                scan.expense?.description ?? (scan.merchant_name || "Receipt")
-              }
-              maxLength={120}
-              required
-              className="rounded-control border-line min-h-12 w-full min-w-0 border px-4 font-normal"
-            />
-          </label>
+          {showDescription && (
+            <label className="text-foreground grid min-w-0 gap-2 text-sm font-semibold">
+              Expense description
+              <input
+                name="description"
+                defaultValue={
+                  scan.expense?.description ?? (scan.merchant_name || "Receipt")
+                }
+                maxLength={120}
+                required
+                className="rounded-control border-line min-h-12 w-full min-w-0 border px-4 font-normal"
+              />
+            </label>
+          )}
           <label className="text-foreground grid min-w-0 gap-2 text-sm font-semibold">
             Merchant
             <input
@@ -636,7 +643,7 @@ export function ReceiptReviewForm({
             {[
               ["subtotal", "Subtotal"],
               ["tax", "Tax"],
-              ["tip", "Tip"],
+              ["tip", tipLabel],
               ["discount", "Discount"],
             ].map(([name, label]) => (
               <label
@@ -678,7 +685,7 @@ export function ReceiptReviewForm({
                 ? ` + ${formatMoney(summary.tax, bill.currency)} tax`
                 : ""}
               {summary.tip > 0
-                ? ` + ${formatMoney(summary.tip, bill.currency)} tip`
+                ? ` + ${formatMoney(summary.tip, bill.currency)} ${tipWord}`
                 : ""}
               {summary.discount > 0
                 ? ` − ${formatMoney(summary.discount, bill.currency)} discount`
@@ -706,8 +713,8 @@ export function ReceiptReviewForm({
               ) : null}
               {unexplainedDifference !== 0 ? (
                 <p>
-                  After tax, tip, and discount, item amounts differ from the
-                  printed total by{" "}
+                  After tax, {tipWord}, and discount, item amounts differ from
+                  the printed total by{" "}
                   <strong>
                     {formatMoney(
                       Math.abs(unexplainedDifference),
@@ -719,8 +726,8 @@ export function ReceiptReviewForm({
                 </p>
               ) : summaryDifference !== 0 ? (
                 <p>
-                  Subtotal, tax, tip, and discount differ from the printed total
-                  by{" "}
+                  Subtotal, tax, {tipWord}, and discount differ from the printed
+                  total by{" "}
                   <strong>
                     {formatMoney(Math.abs(summaryDifference), bill.currency)}
                   </strong>
@@ -746,9 +753,9 @@ export function ReceiptReviewForm({
         </fieldset>
 
         <label className="text-foreground grid min-w-0 gap-2 text-sm font-semibold">
-          Allocate tax, tip, discount, and rounding difference
+          {allocationLabel}
           <SelectControl
-            aria-label="Allocate tax, tip, discount, and rounding difference"
+            aria-label={allocationLabel}
             name="adjustmentMethod"
             aria-invalid={Boolean(state.errors?.allocation)}
             aria-describedby={

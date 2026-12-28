@@ -5,6 +5,8 @@
 
 ## Task
 
+Current focus (Dec 28): receipt review option **04 Items first** in `/design-system#receipt-review`, on `feat/receipt-review-options`. Studio only with sample data; the live `ReceiptReviewForm` is unchanged. Options 1–3 (Printed paper, Who had what, Amethyst summary) stay for comparison. Next: merge to `main`, then put it in Screen 2’s Add expense flow. Not decided: the live app.
+Items first: receipt details and Tax, service & discount fold into one row each. Rows show faces, who shared and “~$ each”, divided by space, not lines. The editor reads Qty × Each = Line total, with Shared by, Remove item (undo) and Done. Who pays what sits on the page with no card or lines; tap a name for the breakdown. The bottom bar holds the total, a match note or a warning, and a fully round Add expense. Done shows a green seal over the receipt. Select items is removed. Purple acts, yellow asks for a look, green confirms, red is an error. Needs a check: the amber bar opens to one question at a time (`receipt-review-checks.jsx`), with that line cropped from the photo; doubtful amounts are marked in the same amber. A total or subtotal that doesn't add up must be answered before adding. The photo crop is sample-only: scans don't store where a line sits.
 Settle (Dec 23): **Atelier Orbit** is chosen and now runs Screen 2’s Settle tab (branch `feat/settle-orbit-screen-2`, local sample data). Next is the real bill page, where the promise needs somewhere to be saved. Details in HANDOFF.
 Receipt scanning: `/design-system#receipt-loading-scan-frame` previews a 1px scan line inside the purple corner guides, a 3.2s scan rhythm, and a 480ms photo transition. The studio uses the main app’s receipt review form with local sample data and actions. Both use the labels By item share, Split evenly, and Custom amounts. Scanning in the studio still uses sample items.
 Screen 2 Expenses shares Atelier’s summary, torn cards, search and Paper Atelier drawer with the studio. Local ledger only; main-app create-bill and real bill actions stay unchanged. Eight confirmed party-focused categories + named rides.
@@ -44,6 +46,5 @@ User owns real-phone keyboard/device/screen-reader/full keyboard/Firefox checks.
 - User records manual/device outcomes before Stage 7 signoff; Phase 4 remains open.
 - Collect safe provider HTTP status/classification on recurrence; no proven fix.
 - Local UI only; no hosted writes/migrations. Deployment/cleanup not refreshed. Nov 11: receipt-camera studio preview fits content, with a 25px scene-to-button gap and shared DesignButton sizing/feedback; Chrome/WebKit phone/desktop checks pass.
-- Nov 16: 420 offline pass / eight hosted skipped; targeted Chromium/WebKit scanning, shared-photo, interruption, form/category checks pass. Lint/format/diff/webpack build pass. Earlier browser evidence remains in HANDOFF.
-- Preview shares Production; no isolated backend. QR-orphan retry limit remains.
-  Privacy/Help content stays off to-do list.
+- Dec 28 (Settle + Items first merged): 500 offline pass / eight hosted skipped; lint/format/production build pass; studio browser suite passes except the known failures in HANDOFF. No real-phone check; groups over three people only mocked up. Nov 16 scanning/form browser evidence remains in HANDOFF.
+- Preview shares Production; no isolated backend. QR-orphan retry limit remains. Privacy/Help content stays off to-do list.
