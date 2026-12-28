@@ -38,7 +38,8 @@ export function Disc({
         {person.initials}
       </span>
       <span className={styles.tag}>
-        <strong>{person.label}</strong> <span>{person.standing}</span>
+        <strong>{person.label}</strong>{" "}
+        {person.standing && <span>{person.standing}</span>}
       </span>
     </button>
   );

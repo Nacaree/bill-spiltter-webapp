@@ -115,6 +115,8 @@ test("a new bill says what to do first, and old payment links still land", async
   const errors = await open(page, { state: "empty" });
   await expect(page.getByText("Nothing to settle yet.")).toBeVisible();
   await expect(page.getByText(/owe each other/)).toHaveCount(0);
+  await expect(disc(page, "You")).toBeVisible();
+  await expect(disc(page, "You")).not.toContainText("even");
   await page.getByRole("button", { name: "Add an expense" }).click();
   await expect(
     page.getByRole("dialog", { name: "Add to the bill" }),

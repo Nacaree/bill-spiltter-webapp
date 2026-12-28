@@ -477,7 +477,8 @@ export function AtelierSettle({
         ? "owe them one"
         : "owes you one"
       : person.netMinor === 0
-        ? "even"
+        ? // Even is something you reach, not where a new bill begins.
+          !start && "even"
         : `${person.id === currentId ? (person.netMinor > 0 ? "get" : "owe") : person.netMinor > 0 ? "gets" : "owes"} ${money(person.netMinor)}`,
     shortStanding: person.netMinor
       ? `${person.netMinor > 0 ? "+" : "−"}${money(person.netMinor)}`
