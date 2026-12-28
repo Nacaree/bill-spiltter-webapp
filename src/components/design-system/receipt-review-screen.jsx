@@ -25,6 +25,7 @@ function ReviewScreen({ people, label, children }) {
       <section
         className={cn(styles.phone, styles.guided, styles.screen)}
         aria-label={label}
+        data-review-reveal
       >
         {children}
       </section>

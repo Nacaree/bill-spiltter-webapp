@@ -20,10 +20,16 @@ async function scan(page) {
   await page.getByRole("button", { name: /Scan a receipt/ }).click();
   await expect(title(page)).toHaveText("Scan a receipt");
 }
-async function expectSound(page) {
-  const { violations } = await new AxeBuilder({ page })
-    .include("[data-review]")
-    .analyze();
+// The scan runs for about five seconds before the review opens.
+async function read(page, example) {
+  await button(page, example).click();
+  await expect(title(page)).toHaveText("Finding the little details…");
+  await expect(title(page)).toHaveText("Check the receipt", {
+    timeout: 10_000,
+  });
+}
+async function expectSound(page, area = "[data-review]") {
+  const { violations } = await new AxeBuilder({ page }).include(area).analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
   expect(
     await page.evaluate(
@@ -37,8 +43,7 @@ test("a doubtful scan is checked, added and counted in everyone's balance", asyn
 }) => {
   const errors = await open(page);
   await scan(page);
-  await button(page, "Try one that needs a check").click();
-  await expect(title(page)).toHaveText("Check the receipt");
+  await read(page, "Try one that needs a check");
   await expect(title(page)).toBeFocused();
 
   // A misread total has to be answered before it can join the bill.
@@ -75,13 +80,15 @@ test("a review keeps its edits until the receipt is added or changes hands", asy
 }) => {
   const errors = await open(page);
   await scan(page);
-  await button(page, "Try an example receipt").click();
+  await read(page, "Try an example receipt");
   await page.getByRole("button", { name: /^Edit Iced tea/ }).click();
   await page.getByRole("textbox", { name: "Item" }).fill("Iced coffee");
   await button(page, "Done").click();
   await page.getByRole("button", { name: /Back to/ }).click();
   await scan(page);
+  // Already read, so there is nothing to scan again.
   await button(page, "Try an example receipt").click();
+  await expect(title(page)).toHaveText("Check the receipt");
   await expect(
     page.getByRole("button", { name: /^Edit Iced coffee/ }),
   ).toBeVisible();
@@ -92,7 +99,7 @@ test("a review keeps its edits until the receipt is added or changes hands", asy
   await page.getByRole("combobox", { name: "View as" }).selectOption("settler");
   await page.goForward();
   await expect(title(page)).toHaveText("Scan a receipt");
-  await button(page, "Try an example receipt").click();
+  await read(page, "Try an example receipt");
   await expect(page.getByText(/^Sokha paid/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: /^Edit Iced tea/ }),
@@ -125,6 +132,9 @@ test("the review uses the bill's own people and the chosen photo", async ({
     ),
   });
   await button(page, "Try one that needs a check").click();
+  await expect(
+    page.getByRole("img", { name: "Your receipt photo" }),
+  ).toHaveAttribute("src", /^blob:/);
   await button(page, "View receipt photo").click();
   await expect(
     page.getByRole("img", { name: "Original receipt photo" }),
@@ -156,6 +166,11 @@ test("every step fits and reads well on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await scan(page);
   await button(page, "Try one that needs a check").click();
+  await expect(button(page, "Cancel scan")).toBeVisible();
+  await expectSound(page, '[aria-label="Receipt scan"]');
+  await expect(title(page)).toHaveText("Check the receipt", {
+    timeout: 10_000,
+  });
   await expectSound(page);
   await button(page, "2 things to check").click();
   await expectSound(page);
@@ -176,5 +191,75 @@ test("every step fits and reads well on a phone", async ({ page }) => {
   await add.click();
   await expect(title(page)).toHaveText("Added to the bill");
   await expectSound(page);
+  expect(errors).toEqual([]);
+});
+
+test("the scanned photo settles into the review", async ({ page }) => {
+  const errors = await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await scan(page);
+  await button(page, "Try an example receipt").click();
+  await expect(
+    page.locator('[data-loading-effect="scan-frame"]'),
+  ).toHaveAttribute("data-playing", "true");
+  // Watch from inside the page: the flight is over in a third of a second.
+  const flight = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const rect = (node) => {
+          const { x, y, width } = node.getBoundingClientRect();
+          return { x, y, width };
+        };
+        let last = null;
+        (function watch() {
+          const photo = document.querySelector(
+            "[data-receipt-photo-transition]",
+          );
+          if (photo) last = rect(photo);
+          else if (last)
+            return resolve({
+              last,
+              target: rect(document.querySelector('[class*="photoTarget"]')),
+            });
+          requestAnimationFrame(watch);
+        })();
+      }),
+  );
+  expect(Math.abs(flight.last.x - flight.target.x)).toBeLessThan(6);
+  expect(Math.abs(flight.last.y - flight.target.y)).toBeLessThan(6);
+  await expect(title(page)).toHaveText("Check the receipt");
+  await expect(title(page)).toBeFocused();
+  await expect(page.locator('[class*="photoTarget"]')).toBeVisible();
+  await expect(page.locator("[data-arriving]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a scan can be cancelled, waits behind the menu and starts over", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await scan(page);
+  await button(page, "Try an example receipt").click();
+  await button(page, "Cancel scan").click();
+  await expect(title(page)).toHaveText("Scan a receipt");
+  await expect(title(page)).toBeFocused();
+
+  // Longer than a whole scan: nothing opens underneath the drawer.
+  await button(page, "Try one that needs a check").click();
+  await button(page, "Bill menu").click();
+  await page.waitForTimeout(5500);
+  await button(page, "Close menu").click();
+  await expect(title(page)).toHaveText("Finding the little details…");
+
+  await page.getByRole("button", { name: /Back to/ }).click();
+  await expect(title(page)).toHaveText("Expenses");
+  await page.waitForTimeout(5500);
+  await expect(title(page)).toHaveText("Expenses");
+  await page.goForward();
+  await expect(title(page)).toHaveText("Finding the little details…");
+  await expect(title(page)).toHaveText("Check the receipt", {
+    timeout: 10_000,
+  });
+  await expect(button(page, "2 things to check")).toBeVisible();
   expect(errors).toEqual([]);
 });

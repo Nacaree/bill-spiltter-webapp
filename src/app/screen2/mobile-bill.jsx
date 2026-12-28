@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -34,6 +35,9 @@ import {
   ReceiptAddedScreen,
   ReceiptReviewScreen,
 } from "@/components/design-system/receipt-review-screen";
+import { ReceiptReviewTransition } from "@/components/design-system/receipt-review-transition";
+import { ReceiptScanningScreen } from "@/components/design-system/receipt-scanning-screen";
+import receiptPhotoExample from "@/components/design-system/assets/receipt-photo-example.webp";
 import { expenseForPreview, applyExpensePreview } from "@/lib/expense-preview";
 import { ExpenseFormDialog } from "@/components/design-system/bill-form-dialogs";
 import { BillEntryChoices } from "@/components/design-system/bill-entry-choices";
@@ -450,6 +454,10 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   const [draft, setDraft] = useState(() => createExpenseDraft(initialPeople));
   const [receiptStage, setReceiptStage] = useState("choose");
   const [receiptDraft, setReceiptDraft] = useState(null);
+  const [receiptScan, setReceiptScan] = useState(null); // { id, finishing }
+  // Where the scanned photo was, while it travels into the review.
+  const [receiptArrival, setReceiptArrival] = useState(null);
+  const endArrival = useCallback(() => setReceiptArrival(null), []);
   const [receiptAdded, setReceiptAdded] = useState(null);
   const [receiptFile, setReceiptFile] = useState(null); // { name, url }
   const [filter, setFilter] = useState("All");
@@ -483,6 +491,8 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   const [deleted, setDeleted] = useState(false);
   const heading = useRef(null);
   const receiptInput = useRef(null);
+  const receiptThumbnail = useRef(null);
+  const app = useRef(null);
   const expenseReturnFocus = useRef(null);
   const detailReturnFocus = useRef(null);
   const expenseFallbackFocus = useRef(null);
@@ -533,13 +543,17 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     new: draft.editing ? "Edit expense" : "Add an expense",
     receipt:
       {
+        scanning: "Finding the little details…",
         review: "Check the receipt",
         added: "Added to the bill",
       }[receiptStage] ?? "Scan a receipt",
     join: "Join the bill",
   };
-  const reviewing = view === "receipt" && receiptStage !== "choose" && !deleted;
-  const added = reviewing && receiptStage === "added";
+  const receiptPage = view === "receipt" && !deleted ? receiptStage : null;
+  const scanning = receiptPage === "scanning";
+  const added = receiptPage === "added";
+  const reviewing = receiptPage === "review" || added;
+  const receiptPhoto = receiptFile ? { src: receiptFile.url } : undefined;
   const title = deleted
     ? "This bill is closed"
     : (titles[view] ?? "Weekend dinner");
@@ -701,19 +715,22 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     setNotice("Expense removed. Balances updated.");
   }
 
-  function startReview(scan) {
+  function startScan(id) {
     // Coming back to the same receipt picks up where it was left.
-    setReceiptDraft((current) =>
-      current?.scan === scan
-        ? current
-        : {
-            ...createReviewDraft(exampleScans[scan], {
-              peopleIds: people.map((item) => item.id),
-              payerId: currentId,
-            }),
-            scan,
-          },
-    );
+    if (receiptDraft?.scan === id) return setReceiptStage("review");
+    setReceiptScan({ id, finishing: false });
+    setReceiptStage("scanning");
+  }
+
+  function startReview(arrival) {
+    setReceiptDraft({
+      ...createReviewDraft(exampleScans[receiptScan.id], {
+        peopleIds: people.map((item) => item.id),
+        payerId: currentId,
+      }),
+      scan: receiptScan.id,
+    });
+    setReceiptArrival(arrival);
     setReceiptStage("review");
   }
 
@@ -721,6 +738,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     // Without a draft there is nothing to review, even from browser history.
     setReceiptStage("choose");
     setReceiptDraft(null);
+    setReceiptArrival(null);
     setReceiptFile(null);
   }
 
@@ -851,9 +869,13 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
   return (
     <div className={styles.page}>
       <div
+        ref={app}
         className={styles.app}
         data-night={(view === "settle" && !deleted) || undefined}
         data-review={reviewing || undefined}
+        data-arriving={
+          (receiptPage === "review" && Boolean(receiptArrival)) || undefined
+        }
       >
         <header className={styles.header}>
           <div className={styles.brand}>
@@ -902,6 +924,8 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
             className={styles.pageTitle}
             data-overview={(view === "overview" && !deleted) || undefined}
             data-added={added || undefined}
+            data-review-heading={receiptPage === "review" || undefined}
+            data-leaving={(scanning && receiptScan.finishing) || undefined}
             data-page-title
           >
             <p className={styles.eyebrow}>
@@ -926,6 +950,10 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                   Share bill
                 </DesignCopyButton>
               </>
+            ) : scanning ? (
+              <p className={styles.subtitle}>
+                Reading the items and adding up the total.
+              </p>
             ) : reviewing && !added ? (
               <p className={styles.subtitle}>
                 Tap a line to fix it. Tap the names to share it.
@@ -1235,7 +1263,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                   icon="upload"
                   variant="secondary"
                   className={styles.fullButton}
-                  onClick={() => startReview("clear")}
+                  onClick={() => startScan("clear")}
                 >
                   {receiptFile
                     ? "Preview with example items"
@@ -1244,18 +1272,30 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                 <Button
                   variant="ghost"
                   className={styles.fullButton}
-                  onClick={() => startReview("check")}
+                  onClick={() => startScan("check")}
                 >
                   Try one that needs a check
                 </Button>
                 <small>JPG, PNG or HEIC · up to 10 MB</small>
               </section>
+            ) : receiptStage === "scanning" ? (
+              <ReceiptScanningScreen
+                photo={receiptPhoto}
+                playing={!overlay}
+                finishing={receiptScan.finishing}
+                onFinishing={() =>
+                  setReceiptScan((current) => ({ ...current, finishing: true }))
+                }
+                onScanned={startReview}
+                onCancel={() => setReceiptStage("choose")}
+              />
             ) : receiptStage === "review" ? (
               <ReceiptReviewScreen
                 people={people}
                 draft={receiptDraft}
                 onDraftChange={setReceiptDraft}
-                photo={receiptFile ? { src: receiptFile.url } : undefined}
+                photo={receiptPhoto}
+                photoRef={receiptThumbnail}
                 onAdd={addReceipt}
               />
             ) : (
@@ -1373,6 +1413,16 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
           </div>
         )}
 
+        {receiptPage === "review" && receiptArrival && (
+          <ReceiptReviewTransition
+            source={receiptArrival}
+            photo={receiptPhoto ?? { src: receiptPhotoExample }}
+            targetRef={receiptThumbnail}
+            phoneRef={app}
+            onComplete={endArrival}
+            reducedMotion={reducedMotion}
+          />
+        )}
         {detail && (
           <ExpenseDetailDrawer
             key={`${detail.id}-${detailSession.run}`}

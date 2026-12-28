@@ -1226,6 +1226,13 @@ button.detailChip::after {
   margin-top: 12px;
   border-radius: 16px;
 }
+.photoTarget {
+  width: 26px;
+  height: 32px;
+  flex: none;
+  border-radius: 5px;
+  object-fit: contain;
+}
 .photoFailed {
   padding: 14px 0 4px;
   color: var(--ds-muted);

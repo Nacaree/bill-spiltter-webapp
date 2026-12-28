@@ -423,6 +423,24 @@ function ReceiptPhoto({ photo }) {
   );
 }
 
+/** Where a scanned photo comes to rest, in place of the button's icon. */
+function PhotoThumbnail({ photo, ref }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <Image
+      ref={ref}
+      src={photo.src}
+      alt=""
+      width={26}
+      height={32}
+      unoptimized
+      className={styles.photoTarget}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 const UNDO_MS = 8000;
 const DOUBLE_TAP_MS = 500;
 
@@ -557,6 +575,7 @@ export function ItemsFirstReview({
   draft: state,
   onDraftChange: setState,
   photo = samplePhoto,
+  photoRef,
   heading: Heading = "h5",
   onAdd,
 }) {
@@ -857,7 +876,11 @@ export function ItemsFirstReview({
               onOpenChange={setPhotoOpen}
             >
               <Collapsible.Trigger asChild>
-                <DesignButton variant="ghost" icon="receipt">
+                <DesignButton
+                  variant="ghost"
+                  icon={photoRef ? undefined : "receipt"}
+                >
+                  {photoRef && <PhotoThumbnail ref={photoRef} photo={photo} />}
                   {photoOpen ? "Hide receipt photo" : "View receipt photo"}
                 </DesignButton>
               </Collapsible.Trigger>

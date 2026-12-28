@@ -26,7 +26,18 @@ Session-local sample data; `/b/[shareToken]` and its review form are unchanged.
 - **Add expense** saves straight away and shows the green seal; **See all
   expenses** leaves. The old item cards, Confirm bar and toast are gone.
 - The item and share rows are now named by their visible text, for voice control.
-- Not included: the chosen Scanning step (photo, scan line, move into review).
+
+Scanning step, on `feat/screen2-receipt-scanning`:
+
+- `ReceiptScanningScreen` reuses the studio's scan + breathing frame, status and
+  timings. An example scan takes 4.8 seconds, then the photo travels into a small
+  thumbnail on **View receipt photo** (Screen 2 only; the studio keeps the icon).
+- The page keeps its own height, so only the photo moves. `ReceiptReviewTransition`
+  still grows the studio's phone when it is given one.
+- Cancel scan returns to choosing. A scan waits behind an open drawer, stops when
+  you leave, and is skipped for a receipt that has already been read.
+- No flight with reduced motion, after scrolling the scan, or for a photo the
+  browser can't show (some HEIC files); the review simply opens.
 
 ## Atelier Orbit in Screen 2 — Dec 23
 
