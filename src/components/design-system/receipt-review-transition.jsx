@@ -17,15 +17,16 @@ function containedRect(bounds, ratio) {
   };
 }
 
+/** Leave out `phone` where the page itself, not a frame, holds the photo. */
 export function captureReceiptPhoto(image, phone) {
-  if (!image?.naturalWidth || !image.naturalHeight || !phone) return null;
+  if (!image?.naturalWidth || !image.naturalHeight) return null;
   const ratio = image.naturalWidth / image.naturalHeight;
   const bounds = image.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return null;
   return {
     ratio,
     rect: containedRect(bounds, ratio),
-    phoneHeight: phone.getBoundingClientRect().height,
+    phoneHeight: phone?.getBoundingClientRect().height,
   };
 }
 
@@ -65,9 +66,10 @@ export function ReceiptReviewTransition({
       fill: "both",
     };
     const animations = [];
+    const resizes = source.phoneHeight !== undefined;
     const destinationHeight = phone.getBoundingClientRect().height;
     const originalHeight = phone.style.height;
-    phone.style.height = `${source.phoneHeight}px`;
+    if (resizes) phone.style.height = `${source.phoneHeight}px`;
     let cancelled = false;
     function settle() {
       if (!cancelled) onComplete();
@@ -89,14 +91,17 @@ export function ReceiptReviewTransition({
           ],
           travel,
         ),
-        phone.animate(
-          [
-            { height: `${source.phoneHeight}px` },
-            { height: `${destinationHeight}px` },
-          ],
-          travel,
-        ),
       );
+      if (resizes)
+        animations.push(
+          phone.animate(
+            [
+              { height: `${source.phoneHeight}px` },
+              { height: `${destinationHeight}px` },
+            ],
+            travel,
+          ),
+        );
       const heading = phone.querySelector("[data-review-heading]");
       if (heading)
         animations.push(
@@ -140,7 +145,7 @@ export function ReceiptReviewTransition({
       cancelled = true;
       cancelAnimationFrame(frame);
       animations.forEach((animation) => animation.cancel());
-      phone.style.height = originalHeight;
+      if (resizes) phone.style.height = originalHeight;
       target.style.visibility = targetVisibility;
       window.removeEventListener("resize", settle);
       window.removeEventListener("scroll", settle, true);

@@ -1,0 +1,62 @@
+.scanning {
+  display: grid;
+  gap: 4px;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  height: clamp(260px, 42dvh, 440px);
+  overflow: hidden;
+  border-radius: 21px;
+}
+/* The backdrop leaves first, so the photo sets off on its own. */
+.stage::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 45% 20%, #705884, #302439);
+  content: "";
+  transition: opacity var(--receipt-exit) ease-out;
+}
+.stage > img {
+  object-fit: contain;
+}
+.scanning[data-finishing] .stage::before,
+.scanning[data-finishing] .cancel {
+  opacity: 0;
+}
+.unavailable {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 20px;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+/* The studio's sizes suit its small phones; a real page can be read. */
+.status :is(span, small) {
+  font-size: 13px;
+}
+.cancel {
+  justify-self: center;
+  margin-top: 6px;
+  transition: opacity var(--receipt-exit) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage::before,
+  .cancel {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .stage {
+    border: 1px solid CanvasText;
+  }
+  .unavailable {
+    color: CanvasText;
+  }
+}
