@@ -8,6 +8,64 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Atelier Orbit in Screen 2 — Dec 23
+
+Screen 2's Settle tab is now Atelier Orbit, on branch
+`feat/settle-orbit-screen-2` (built on `feat/settle-screen-design`). Session-local
+sample data as before; `/b/[shareToken]` and its server actions are unchanged.
+
+- `settle-ledger.js` works out one person's view of any bill (`describeSettling`).
+  The studio and Screen 2 share it and `AtelierSettle`. Colours follow seat order.
+- Payments are recorded on the ring. The separate pay page, its optional note and
+  the always-open history/balance lists are gone; **What got paid** folds open
+  under the ring for the whole group. Old `#pay-…` links open Settle.
+- Undo lasts eight seconds, also removes the activity entry, and sits at the top
+  on Settle so it never covers the next payment's button.
+- A kept promise belongs to the bill: it survives tab and viewer changes and adds
+  "Owes everyone a dinner" to Recent activity. Recording another payment clears it.
+- The QR on Settle and **Manage payment QR** are the same one.
+- New bills say "Nothing to settle yet."; one-person bills say "Just you so far."
+  Past eight people only the selected disc is named. Long names are shortened.
+- The app frame goes dark on Settle (`data-night`); drawers stay light. The ring
+  rests behind drawers. After a pull, the Record button scrolls into view.
+
+Checks: `screen2-settle.spec.js` (7 tests) passes in Chromium, WebKit and iPhone
+emulation. 478 unit tests, lint, format and a production build pass.
+The full studio suite has one failure that is also on main (the old Clear filters
+button, below). `screen2-forms.spec.js:327` can also miss its animation window on
+a busy computer; it fails the same way on untouched main.
+No real-phone or screen-reader check yet.
+
+## Settle screen direction — Dec 23
+
+The user selected **Atelier Orbit** as the Settle screen. It leads the studio's
+new **Settle screen** section (`/design-system#settle-screen`) with five other
+directions kept for comparison: Atelier Mobile, Atelier Glass, Balance first,
+Payment slips and One at a time. Studio only: sample data, nothing saved or
+uploaded. Now also in Screen 2 (above); the real bill page is unchanged.
+
+- The brass ring is home, where everyone is even. Debt pushes people out along
+  their arm; pulling them in, the slider or an exact amount records a payment.
+  People who are owed wear a ring. Undo stays available for eight seconds.
+- Friendship is the point, in the user's words: once paid, "we all owe each
+  other", an excuse to meet again. Each payment ties a thread. When all is paid
+  the group is strung together and a spin (or a tap) picks who gets the next
+  dinner, coffee or day out. The draw is even; it never touches balances.
+- Whoever is owed adds, changes or removes their QR from **Add your QR**. The
+  studio does not check that a picture is a payment QR; the real upload does.
+- Tables of 3, 5 and 8 can be previewed. Suggested payments can change partway
+  through settling because `suggestTransfers` recalculates and breaks ties by ID:
+  the eight-person sample can take five payments instead of four. Totals hold.
+- `atelier-kinetics.js` runs every sculpture, pauses offscreen or in hidden
+  tabs, and draws at rest for reduced motion. `settle-tables.js` holds the bills.
+- Open idea, not agreed: show the promise at the top of the group's next bill.
+
+Checks: 472 unit tests pass; axe, tap targets, label overlap and page overflow
+are clean at 320/393/1440 in Chromium and WebKit. Two studio Playwright tests
+fail here and on main: `expenses-showcase.spec.js:1424` looks for the old Clear
+filters button, and `design-navigation.spec.js:200` can miss its 1.1s window on a
+busy computer. No real-phone or screen-reader check yet.
+
 ## Shared receipt review — Nov 19
 
 All three receipt scanning previews in the design studio now render the main

@@ -11,6 +11,11 @@
 }
 
 .app {
+  --room-top: #1b1b45;
+  --room: #0f102b;
+  --room-floor: #0a0a20;
+  position: relative;
+  isolation: isolate;
   width: min(100%, 560px);
   min-height: calc(100dvh - 48px);
   margin: 0 auto;
@@ -20,6 +25,44 @@
   border-radius: var(--ds-card-radius);
   background: var(--ds-canvas);
   box-shadow: 0 24px 90px #37224514;
+}
+
+/* Settle is a room at dusk. Everything around the sculpture dims with it. */
+.app::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--room-top),
+    var(--room) 640px,
+    var(--room-floor)
+  );
+  opacity: 0;
+  transition: opacity var(--ds-motion-reveal) var(--ds-motion-ease);
+  content: "";
+}
+.app[data-night] {
+  --ds-canvas: var(--room-top);
+  --ds-surface: var(--room-floor);
+  --ds-text: #f6effb;
+  --ds-muted: #c5b3d3;
+  --ds-line: #ffffff1f;
+  --ds-tint: #ffffff1f;
+  --ds-brand-ink: #f6effb;
+  color: var(--ds-text);
+}
+.app[data-night]::before {
+  opacity: 1;
+}
+.app[data-night] .brand img {
+  filter: brightness(1.7);
+}
+.settle {
+  --screen-head: 76px;
+  --screen-foot: 100px;
+  /* The ring rises into the empty corner beside the title. */
+  margin: -36px calc(-1 * var(--screen-gutter)) 0;
 }
 
 .header {
@@ -364,13 +407,6 @@
   margin-left: auto;
   color: var(--ds-muted);
 }
-.chevron {
-  margin-left: auto;
-  color: var(--ds-muted);
-  font-size: 24px;
-  font-weight: 400;
-  line-height: 1;
-}
 
 .sectionHeading {
   display: flex;
@@ -417,10 +453,6 @@
   width: 14px;
   height: 14px;
   stroke-width: 1.5;
-}
-.tinyLabel {
-  color: var(--ds-muted);
-  font-size: 11px;
 }
 .expenseList {
   background: transparent;
@@ -643,210 +675,6 @@
   box-shadow:
     inset 0 1px 0 var(--ds-tint),
     0 8px 20px -14px rgba(55, 35, 80, 0.22);
-}
-
-.settleSummary {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid #e7dcee;
-  border-radius: 22px;
-  background: #f0e8f7;
-}
-.settleSymbol {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  place-items: center;
-  border-radius: 50%;
-  color: #7a4d9c;
-  background: #e6d5f2;
-  font-size: 25px;
-}
-.settleSummary > span:last-child {
-  display: grid;
-}
-.settleSummary small {
-  color: #6c597b;
-  font-size: 12px;
-}
-.settleSummary strong {
-  color: #6e4190;
-  font-size: 35px;
-  line-height: 1.3;
-  font-weight: 500;
-  letter-spacing: -0.05em;
-}
-.transferCard {
-  margin-bottom: 12px;
-  border: 1px solid #e8e1ed;
-  border-radius: 22px;
-  padding: 18px;
-  background: #fff;
-}
-.transferTop {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.transferTop > span:nth-child(2) {
-  display: grid;
-  gap: 3px;
-}
-.transferTop > strong:last-child {
-  margin-left: auto;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-.transferTop strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.transferTop small {
-  color: #665e6c;
-  font-size: 12px;
-}
-.transferArrow {
-  display: inline-block;
-  margin: 0 3px;
-  color: #695e72;
-  font-size: 14px;
-}
-.qrSettings {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-  border: 1px solid #e8e1ee;
-  border-radius: 18px;
-  padding: 16px;
-  background: white;
-  text-align: left;
-  cursor: pointer;
-}
-.qrSettings > span:nth-child(2) {
-  display: grid;
-  gap: 4px;
-}
-.qrSettings strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.qrSettings small {
-  color: #685c6e;
-  font-size: 11px;
-}
-.qrMini {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: 8px;
-  color: #6e5880;
-  background: #f3edf8;
-  font-size: 28px;
-}
-.groupBalances {
-  margin-top: 22px;
-  border-bottom: 1px solid #e8e1ef;
-}
-.groupBalances > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #695c72;
-  font-size: 14px;
-  list-style: none;
-  cursor: pointer;
-}
-.groupBalances ul {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 8px 0 20px;
-  list-style: none;
-}
-.groupBalances li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  color: #685c6f;
-  font-size: 13px;
-}
-.groupBalances strong {
-  color: #5a4669;
-  font-weight: 600;
-}
-.groupBalances .positive {
-  color: #516658;
-}
-.paymentHistory {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.paymentHistory li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 14px 0;
-  border-bottom: 1px solid #ede6f2;
-}
-.paymentHistory li > span:nth-child(2) {
-  display: grid;
-  gap: 3px;
-}
-.paymentHistory strong {
-  font-size: 13px;
-  font-weight: 600;
-}
-.paymentHistory small {
-  color: #675f6c;
-  font-size: 11px;
-}
-.paymentHistory li > strong:last-child {
-  margin-left: auto;
-}
-.paymentCheck {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 50%;
-  color: #4d6957;
-  background: #e3efe6;
-  font-size: 13px;
-}
-.quietEmpty {
-  color: #685f6e;
-  font-size: 13px;
-}
-.emptyCompact {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  border: 1px dashed #d9cfe3;
-  border-radius: 20px;
-}
-.emptyCompact > span {
-  color: #4d6756;
-  font-size: 28px;
-}
-.emptyCompact p {
-  margin: 0;
-  color: #6c5d78;
-  font-size: 14px;
-}
-.emptyCompact small {
-  display: block;
-  margin-top: 5px;
-  color: #685e6f;
-  font-size: 12px;
 }
 
 .backLink {
@@ -1216,39 +1044,6 @@
   color: #89515f;
 }
 
-.payTo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 15px;
-  border: 1px solid #e9dfed;
-  border-radius: 18px;
-  background: white;
-}
-.payTo > span:nth-child(2) {
-  display: grid;
-  gap: 2px;
-  color: #6b5c72;
-  font-size: 12px;
-}
-.payTo strong {
-  color: #70517f;
-  font-size: 16px;
-  font-weight: 600;
-}
-.paymentAmount {
-  text-align: center;
-}
-.paymentAmount input {
-  min-height: 80px;
-  border: 0;
-  color: #694181;
-  background: transparent;
-  font-size: 50px;
-  text-align: center;
-  letter-spacing: -0.05em;
-  box-shadow: none;
-}
 .paymentQr {
   display: grid;
   justify-items: center;
@@ -1283,14 +1078,6 @@
   background: #f6f1f9;
   font-size: 10px;
 }
-.paymentHelp {
-  margin: 0;
-  color: #6b5c73;
-  font-size: 13px;
-  line-height: 1.7;
-  text-align: center;
-}
-
 .sheetDescription {
   margin: 10px 0 22px;
   color: var(--ds-muted);
@@ -1618,6 +1405,29 @@
 .noticeVisible {
   display: flex;
 }
+/* On Settle the next payment’s button is down there, so it waits up here. */
+.app[data-night] .notice {
+  top: 108px;
+  bottom: auto;
+}
+.notice:focus {
+  outline: none;
+}
+.notice button {
+  min-height: 44px;
+  margin: -6px -8px -6px auto;
+  border: 0;
+  border-radius: 18px;
+  padding: 8px 14px;
+  color: var(--ds-brand);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+.app .notice button:focus-visible {
+  outline-color: var(--ds-brand);
+  outline-offset: -4px;
+}
 .notice > span {
   color: #4b6751;
   font-size: 18px;
@@ -1663,6 +1473,14 @@
     border-radius: 0;
     box-shadow: none;
   }
+  .app[data-night] .notice {
+    top: 84px;
+  }
+  /* Pulling past either end should not show daylight. */
+  :global(html):has(.app[data-night]),
+  :global(body):has(.app[data-night]) {
+    background: #0a0a20;
+  }
   .bottomNav,
   .actionBar {
     --bill-navigation-bottom-padding: calc(10px + env(safe-area-inset-bottom));
@@ -1693,6 +1511,9 @@
 }
 
 @media (max-width: 370px) {
+  .settle {
+    margin-top: -12px;
+  }
   .brand {
     gap: 6px;
     font-size: 14px;
@@ -1721,6 +1542,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app::before,
   .peopleFeather {
     transition: none;
   }
@@ -1765,8 +1587,6 @@
     outline-color: Highlight;
   }
   .expenseList,
-  .transferCard,
-  .settleSummary,
   .bottomNav,
   .sheet {
     border: 1px solid CanvasText;
