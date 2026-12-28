@@ -65,6 +65,26 @@
   margin: -36px calc(-1 * var(--screen-gutter)) 0;
 }
 
+/* The review brings its own bar, which reaches every edge of the page. */
+.app[data-review] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.app[data-review] .content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.app[data-review] .subtitle {
+  margin-bottom: 0;
+}
+.pageTitle[data-added] {
+  margin-top: 12px;
+  text-align: center;
+}
+
 .header {
   position: sticky;
   z-index: 12;
@@ -622,8 +642,7 @@
   line-height: 1.5;
 }
 
-.bottomNav,
-.actionBar {
+.bottomNav {
   position: fixed;
   z-index: 15;
   bottom: 24px;
@@ -638,13 +657,6 @@
 .bottomNav {
   display: block;
   border-top: 0;
-}
-.actionBar {
-  display: flex;
-  padding: 14px var(--screen-gutter);
-  background: #fffffff2;
-  box-shadow: 0 -8px 30px #4d316806;
-  backdrop-filter: blur(var(--ds-glass-blur));
 }
 .fullButton {
   width: 100%;
@@ -954,92 +966,6 @@
   color: #715489;
   font-size: 13px;
 }
-.receiptHeading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid #e5dcec;
-}
-.receiptHeading > span:nth-child(2) {
-  display: grid;
-  gap: 3px;
-}
-.receiptHeading strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.receiptHeading small {
-  color: #695c6e;
-  font-size: 11px;
-}
-.reviewBadge {
-  margin-left: auto;
-  border: 1px solid #ead7ba;
-  border-radius: 999px;
-  padding: 4px 8px;
-  color: #755c33;
-  background: #fcf4e8;
-  font-size: 10px;
-}
-.receiptLine {
-  border: 1px solid #e7dceb;
-  border-radius: 18px;
-  padding: 14px;
-  background: #fff;
-}
-.receiptLineFields {
-  display: grid;
-  grid-template-columns: 1fr 90px;
-  gap: 12px;
-}
-.receiptLineFields .field {
-  font-size: 11px;
-}
-.receiptLineFields input {
-  min-height: 44px;
-  border-radius: 10px;
-  padding: 10px;
-  font-size: 15px;
-}
-.receiptLine details {
-  margin-top: 8px;
-}
-.receiptLine summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #6b5b74;
-  font-size: 12px;
-  list-style: none;
-  cursor: pointer;
-}
-.receiptPeople {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  padding: 5px 0 10px;
-}
-.receiptPeople label {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.receiptTotal {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #705b7f;
-}
-.receiptTotal strong {
-  color: #604274;
-  font-size: 25px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
 .removeButton {
   color: #89515f;
 }
@@ -1481,8 +1407,7 @@
   :global(body):has(.app[data-night]) {
     background: #0a0a20;
   }
-  .bottomNav,
-  .actionBar {
+  .bottomNav {
     --bill-navigation-bottom-padding: calc(10px + env(safe-area-inset-bottom));
     bottom: 0;
     width: 100%;
@@ -1556,7 +1481,6 @@
 @media (prefers-reduced-transparency: reduce) {
   .header,
   .bottomNav,
-  .actionBar,
   .notice {
     background: var(--ds-surface);
     backdrop-filter: none;

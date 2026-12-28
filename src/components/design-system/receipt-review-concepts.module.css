@@ -473,7 +473,7 @@ button.detailChip::after {
 }
 
 /* Shares */
-.sharesBlock h5,
+.sharesBlock :is(h2, h5),
 .sectionTitle,
 .ledgerHeading h5 {
   margin-bottom: 10px;
@@ -1226,6 +1226,12 @@ button.detailChip::after {
   margin-top: 12px;
   border-radius: 16px;
 }
+.photoFailed {
+  padding: 14px 0 4px;
+  color: var(--ds-muted);
+  font-size: 13px;
+  text-align: center;
+}
 .guidedConfirm {
   display: block;
   padding: 0;
@@ -1479,6 +1485,7 @@ button.detailChip::after {
 }
 .sharedEach::before {
   content: "· ";
+  content: "· " / "";
 }
 .phone .sharedByEmpty {
   color: var(--review-check-text);
@@ -1710,7 +1717,7 @@ button.breakdownRow {
 .guided .body {
   padding-bottom: 20px;
 }
-.guided .sharesBlock h5 {
+.guided .sharesBlock :is(h2, h5) {
   margin-bottom: 2px;
 }
 .guided .sharesHint {
@@ -1899,7 +1906,7 @@ button.breakdownRow {
   color: var(--ds-muted);
   font-size: 13px;
 }
-.doneReceipt h5 {
+.doneReceipt :is(h2, h5) {
   margin-top: 22px;
   font-size: 15px;
   letter-spacing: -0.02em;
@@ -1981,7 +1988,7 @@ button.breakdownRow {
   display: grid;
   gap: 6px;
 }
-.checkQuestion h5 {
+.checkQuestion :is(h2, h5) {
   font-size: 17px;
   font-weight: var(--ds-weight-heading);
   letter-spacing: -0.03em;
@@ -2070,6 +2077,42 @@ button.breakdownRow {
 .phone button:focus-visible {
   outline: 2px solid var(--ds-brand);
   outline-offset: 2px;
+}
+
+/* On a bill's own page there is no phone to draw: it fills the page, and lines
+   up with the page's own edges. */
+.screen {
+  flex: 1;
+  margin-inline: calc(-1 * var(--screen-gutter));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.screen :is(.body, .done) {
+  padding-inline: var(--screen-gutter);
+}
+.screen .done {
+  padding-top: 20px;
+}
+.screen :is(.barTotal, .trayTrigger, .trayBody) {
+  padding-left: var(--screen-gutter);
+}
+.screen :is(.trayTrigger, .trayBody) {
+  padding-right: var(--screen-gutter);
+}
+.screen .barAdd {
+  margin-right: var(--screen-gutter);
+}
+.screen [data-compact] > .barPanel {
+  padding-inline: var(--screen-gutter);
+}
+.screen [data-compact] .barTotal {
+  padding: 0;
+}
+.screen :is(.revealTarget, .foldTrigger) {
+  /* Clears the page's own header instead. */
+  scroll-margin-top: 92px;
 }
 
 @media (prefers-reduced-motion: reduce) {

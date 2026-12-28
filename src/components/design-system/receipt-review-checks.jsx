@@ -11,8 +11,8 @@ import { Chevron, Reveal } from "./receipt-review-motion";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-review-concepts.module.css";
 
-// Only the sample's unclear line is cropped; a scan would need to say where
-// each line sits on its photo.
+// Only the sample photo's unclear line is cropped; a scan would need to say
+// where each line sits on its photo.
 const photoLines = new Set(["greens"]);
 
 export const mismatchKey = (mismatch) =>
@@ -124,19 +124,27 @@ function CheckActions({ check, onAnswer }) {
   );
 }
 
-function CheckQuestion({ check, onAnswer }) {
+function CheckQuestion({ check, cropped, heading: Heading, onAnswer }) {
   return (
     <div className={styles.checkQuestion}>
-      <h5>{check.title}</h5>
+      <Heading>{check.title}</Heading>
       <p>{check.note}</p>
-      {check.item && <PhotoLine item={check.item} />}
+      {cropped && check.item && <PhotoLine item={check.item} />}
       <CheckActions check={check} onAnswer={onAnswer} />
     </div>
   );
 }
 
 /** One question at a time, opening out of the bottom bar in thumb reach. */
-export function CheckTray({ checks, open, onOpenChange, onAnswer, ref }) {
+export function CheckTray({
+  checks,
+  cropped,
+  heading,
+  open,
+  onOpenChange,
+  onAnswer,
+  ref,
+}) {
   const [check] = checks;
   return (
     <Collapsible.Root open={open} onOpenChange={onOpenChange}>
@@ -149,7 +157,12 @@ export function CheckTray({ checks, open, onOpenChange, onAnswer, ref }) {
         <div className={styles.trayBody}>
           <AnimatePresence initial={false}>
             <Reveal key={check.id}>
-              <CheckQuestion check={check} onAnswer={onAnswer} />
+              <CheckQuestion
+                check={check}
+                cropped={cropped}
+                heading={heading}
+                onAnswer={onAnswer}
+              />
             </Reveal>
           </AnimatePresence>
         </div>

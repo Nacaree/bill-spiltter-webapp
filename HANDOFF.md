@@ -8,6 +8,26 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Items first in Screen 2 — Dec 28
+
+Screen 2's receipt review is now Items first, on `feat/screen2-receipt-review`.
+Session-local sample data; `/b/[shareToken]` and its review form are unchanged.
+
+- `ItemsFirstReview` (`receipt-review-guided.jsx`) is the shared review. The
+  studio wraps it in a phone; `receipt-review-screen.jsx` puts it on a bill's own
+  page with that bill's people (`ReviewPeopleProvider`, sample group by default).
+- The page owns the draft, so leaving and coming back keeps edits. A new photo,
+  another "View as" person, Reset example or adding the expense clears it.
+- Two examples: **Try an example receipt** reads cleanly; **Try one that needs a
+  check** misreads the total ($89.00 for $39.00). Both match the sample photo,
+  unlike the studio's sample, which adds tax and service to show those fields.
+- A chosen photo is shown under **View receipt photo** but its items are still
+  the example's. The close-up of an unclear line is only for the sample photo.
+- **Add expense** saves straight away and shows the green seal; **See all
+  expenses** leaves. The old item cards, Confirm bar and toast are gone.
+- The item and share rows are now named by their visible text, for voice control.
+- Not included: the chosen Scanning step (photo, scan line, move into review).
+
 ## Atelier Orbit in Screen 2 — Dec 23
 
 Screen 2's Settle tab is now Atelier Orbit, on branch

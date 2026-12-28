@@ -25,7 +25,15 @@ import {
 import { UndoNotice } from "@/components/design-system/undo-notice";
 import { ExpenseDetailDrawer } from "@/components/design-system/expense-detail-drawer";
 import { ExpenseCategoryIcon } from "@/components/design-system/expense-category-icon";
-import { expenseCategories } from "@/components/design-system/expense-categories";
+import {
+  expenseCategories,
+  getExpenseCategory,
+} from "@/components/design-system/expense-categories";
+import { createReviewDraft } from "@/components/design-system/receipt-review-guided";
+import {
+  ReceiptAddedScreen,
+  ReceiptReviewScreen,
+} from "@/components/design-system/receipt-review-screen";
 import { expenseForPreview, applyExpensePreview } from "@/lib/expense-preview";
 import { ExpenseFormDialog } from "@/components/design-system/bill-form-dialogs";
 import { BillEntryChoices } from "@/components/design-system/bill-entry-choices";
@@ -49,15 +57,14 @@ import {
   BillNavigation,
   billNavigationItems,
 } from "@/components/design-system/bill-navigation";
-import { Coffee } from "@/components/design-system/icons/animate-ui/coffee";
 import { Clock3 } from "@/components/design-system/icons/animate-ui/clock-3";
-import { formatMoney, parseMoneyToMinor, splitEqually } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { refreshVisibleClock } from "@/lib/visible-clock";
 import {
   createExampleActivity,
   exampleExpenses,
   examplePeople,
-  exampleReceipt,
+  exampleScans,
 } from "./example-ledger";
 import styles from "./mobile-bill.module.css";
 import { PeopleList } from "./people-list";
@@ -67,13 +74,6 @@ const clientReady = () => true;
 const serverReady = () => false;
 
 const money = (value) => formatMoney(Math.abs(value), "USD");
-function previewMinor(value) {
-  try {
-    return parseMoneyToMinor(value, "USD", { allowZero: true });
-  } catch {
-    return 0;
-  }
-}
 const emptyDraft = {
   description: "",
   amount: "",
@@ -89,13 +89,6 @@ const emptyDraft = {
 
 function createExpenseDraft(people, paidBy = "nary") {
   return { ...emptyDraft, paidBy, people: people.map((person) => person.id) };
-}
-
-function createReceiptDraft(people) {
-  return exampleReceipt.map((line) => ({
-    ...line,
-    people: people.map((person) => person.id),
-  }));
 }
 
 function subscribeRoute(callback) {
@@ -455,11 +448,10 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
         ),
   );
   const [draft, setDraft] = useState(() => createExpenseDraft(initialPeople));
-  const [receiptLines, setReceiptLines] = useState(() =>
-    createReceiptDraft(initialPeople),
-  );
   const [receiptStage, setReceiptStage] = useState("choose");
-  const [receiptFile, setReceiptFile] = useState("");
+  const [receiptDraft, setReceiptDraft] = useState(null);
+  const [receiptAdded, setReceiptAdded] = useState(null);
+  const [receiptFile, setReceiptFile] = useState(null); // { name, url }
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -540,20 +532,34 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     settle: "Settle up",
     new: draft.editing ? "Edit expense" : "Add an expense",
     receipt:
-      receiptStage === "choose" ? "Scan a receipt" : "Review your receipt",
+      {
+        review: "Check the receipt",
+        added: "Added to the bill",
+      }[receiptStage] ?? "Scan a receipt",
     join: "Join the bill",
   };
+  const reviewing = view === "receipt" && receiptStage !== "choose" && !deleted;
+  const added = reviewing && receiptStage === "added";
   const title = deleted
     ? "This bill is closed"
     : (titles[view] ?? "Weekend dinner");
 
+  // Each step of a receipt is a page of its own.
+  const screen = view === "receipt" ? `receipt-${receiptStage}` : view;
   useEffect(() => {
-    if (previousView.current === view) return;
-    previousView.current = view;
+    if (previousView.current === screen) return;
+    previousView.current = screen;
     window.scrollTo({ top: 0, behavior: "instant" });
     if (overlay !== "expense" && !detailOpen)
       heading.current?.focus({ preventScroll: true });
-  }, [view, overlay, detailOpen]);
+  }, [screen, overlay, detailOpen]);
+
+  useEffect(() => {
+    const url = receiptFile?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [receiptFile]);
 
   useEffect(() => {
     // A payment's notice keeps its own time, so there is a chance to undo it.
@@ -613,6 +619,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
 
   function changeRole(next) {
     setRole(next);
+    forgetReceipt();
     if (fullScreen) navigate(activeTab, true);
   }
 
@@ -694,52 +701,51 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     setNotice("Expense removed. Balances updated.");
   }
 
-  function confirmReceipt(event) {
-    event.preventDefault();
-    try {
-      const parts = receiptLines.map((line) => {
-        if (!line.name.trim())
-          throw new Error("Give every receipt item a name.");
-        return { ...line, minor: parseMoneyToMinor(line.amount, "USD") };
-      });
-      const shares = new Map();
-      for (const line of parts) {
-        if (!line.people.length)
-          throw new Error(`Choose who shared ${line.name}.`);
-        for (const share of splitEqually(line.minor, line.people))
-          shares.set(
-            share.participantId,
-            (shares.get(share.participantId) ?? 0) + share.amountMinor,
-          );
-      }
-      const amount = parts.reduce((sum, line) => sum + line.minor, 0);
-      setExpenses((current) => [
-        {
-          id: `receipt_${Date.now()}`,
-          description: "Lunch at Malis",
-          amount_minor: amount,
-          paid_by_participant_id: currentId,
-          category: "Meals & restaurants",
-          date: "2026-10-29",
-          receipt: true,
-          receiptLines: parts,
-          shares: [...shares].map(([participantId, amountMinor]) => ({
-            participantId,
-            amountMinor,
-          })),
-        },
-        ...current,
-      ]);
-      addActivity("Added Lunch at Malis from a receipt");
-      setReceiptStage("choose");
-      setReceiptLines(createReceiptDraft(people));
-      setNotice(
-        "Receipt added. The confirmed items now count toward balances.",
-      );
-      navigate("expenses", true);
-    } catch (problem) {
-      setError(problem.message);
-    }
+  function startReview(scan) {
+    // Coming back to the same receipt picks up where it was left.
+    setReceiptDraft((current) =>
+      current?.scan === scan
+        ? current
+        : {
+            ...createReviewDraft(exampleScans[scan], {
+              peopleIds: people.map((item) => item.id),
+              payerId: currentId,
+            }),
+            scan,
+          },
+    );
+    setReceiptStage("review");
+  }
+
+  function forgetReceipt() {
+    // Without a draft there is nothing to review, even from browser history.
+    setReceiptStage("choose");
+    setReceiptDraft(null);
+    setReceiptFile(null);
+  }
+
+  function addReceipt(added) {
+    setExpenses((current) => [
+      {
+        id: `receipt_${Date.now()}`,
+        description: added.merchant,
+        amount_minor: added.totalMinor,
+        paid_by_participant_id: added.payerId,
+        category: getExpenseCategory(added.category).label,
+        date: added.date,
+        receipt: true,
+        receiptLines: added.items,
+        shares: [...added.shares].map(([participantId, amountMinor]) => ({
+          participantId,
+          amountMinor,
+        })),
+      },
+      ...current,
+    ]);
+    addActivity(`Added ${added.merchant} from a receipt`);
+    forgetReceipt();
+    setReceiptAdded(added);
+    setReceiptStage("added");
   }
 
   function forgetActivity(about) {
@@ -806,9 +812,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     setExpenses(startsEmpty ? [] : exampleExpenses);
     setSettlements([]);
     setDraft(createExpenseDraft(initialPeople));
-    setReceiptLines(createReceiptDraft(initialPeople));
-    setReceiptStage("choose");
-    setReceiptFile("");
+    forgetReceipt();
     setRole("owner");
     setSettlerId("sokha");
     setDeleted(false);
@@ -825,10 +829,6 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
     navigate("overview", true);
   }
 
-  const receiptTotal = receiptLines.reduce(
-    (sum, line) => sum + previewMinor(line.amount),
-    0,
-  );
   const dismiss = () => back(view);
   // Nothing to settle yet is not the same as everyone having paid.
   const settleStart = !hasLedger
@@ -853,6 +853,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
       <div
         className={styles.app}
         data-night={(view === "settle" && !deleted) || undefined}
+        data-review={reviewing || undefined}
       >
         <header className={styles.header}>
           <div className={styles.brand}>
@@ -888,7 +889,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
         </header>
 
         <div className={styles.content}>
-          {fullScreen && !deleted ? (
+          {fullScreen && !deleted && !added ? (
             <button
               type="button"
               className={styles.backLink}
@@ -900,6 +901,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
           <div
             className={styles.pageTitle}
             data-overview={(view === "overview" && !deleted) || undefined}
+            data-added={added || undefined}
             data-page-title
           >
             <p className={styles.eyebrow}>
@@ -924,6 +926,10 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                   Share bill
                 </DesignCopyButton>
               </>
+            ) : reviewing && !added ? (
+              <p className={styles.subtitle}>
+                Tap a line to fix it. Tap the names to share it.
+              </p>
             ) : null}
           </div>
 
@@ -1214,126 +1220,50 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                   accept="image/jpeg,image/png,image/heic,image/heif"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) setReceiptFile(file.name);
+                    if (!file) return;
+                    setReceiptDraft(null);
+                    setReceiptFile({
+                      name: file.name,
+                      url: URL.createObjectURL(file),
+                    });
                   }}
                 />
                 {receiptFile ? (
-                  <p className={styles.fileName}>{receiptFile}</p>
+                  <p className={styles.fileName}>{receiptFile.name}</p>
                 ) : null}
                 <Button
                   icon="upload"
                   variant="secondary"
                   className={styles.fullButton}
-                  onClick={() => setReceiptStage("review")}
+                  onClick={() => startReview("clear")}
                 >
                   {receiptFile
                     ? "Preview with example items"
                     : "Try an example receipt"}
                 </Button>
+                <Button
+                  variant="ghost"
+                  className={styles.fullButton}
+                  onClick={() => startReview("check")}
+                >
+                  Try one that needs a check
+                </Button>
                 <small>JPG, PNG or HEIC · up to 10 MB</small>
               </section>
+            ) : receiptStage === "review" ? (
+              <ReceiptReviewScreen
+                people={people}
+                draft={receiptDraft}
+                onDraftChange={setReceiptDraft}
+                photo={receiptFile ? { src: receiptFile.url } : undefined}
+                onAdd={addReceipt}
+              />
             ) : (
-              <form
-                id="screen2-receipt-form"
-                className={styles.form}
-                onSubmit={confirmReceipt}
-              >
-                <p className={styles.subtitle}>
-                  Check each item before it joins the bill.
-                </p>
-                <div className={styles.receiptHeading}>
-                  <span className={styles.categoryIcon} aria-hidden="true">
-                    <Coffee size={20} strokeWidth={1.6} />
-                  </span>
-                  <span>
-                    <strong>Malis Phnom Penh</strong>
-                    <small>29 Oct 2026 · Paid by {person.display_name}</small>
-                  </span>
-                  <span className={styles.reviewBadge}>Review</span>
-                </div>
-                {receiptLines.map((line, index) => (
-                  <article key={line.id} className={styles.receiptLine}>
-                    <div className={styles.receiptLineFields}>
-                      <Field
-                        label={`Item ${index + 1}`}
-                        value={line.name}
-                        onChange={(event) =>
-                          setReceiptLines((current) =>
-                            current.map((item) =>
-                              item.id === line.id
-                                ? { ...item, name: event.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                        required
-                      />
-                      <Field
-                        label="USD"
-                        inputMode="decimal"
-                        value={line.amount}
-                        onChange={(event) =>
-                          setReceiptLines((current) =>
-                            current.map((item) =>
-                              item.id === line.id
-                                ? { ...item, amount: event.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                        required
-                      />
-                    </div>
-                    <details>
-                      <summary>
-                        Split with{" "}
-                        {line.people.length === people.length
-                          ? "everyone"
-                          : `${line.people.length} people`}{" "}
-                        <span aria-hidden="true">⌄</span>
-                      </summary>
-                      <div className={styles.receiptPeople}>
-                        {people.map((item) => (
-                          <label key={item.id}>
-                            <input
-                              type="checkbox"
-                              checked={line.people.includes(item.id)}
-                              onChange={() =>
-                                setReceiptLines((current) =>
-                                  current.map((entry) =>
-                                    entry.id === line.id
-                                      ? {
-                                          ...entry,
-                                          people: entry.people.includes(item.id)
-                                            ? entry.people.filter(
-                                                (id) => id !== item.id,
-                                              )
-                                            : [...entry.people, item.id],
-                                        }
-                                      : entry,
-                                  ),
-                                )
-                              }
-                            />
-                            {item.display_name}
-                          </label>
-                        ))}
-                      </div>
-                    </details>
-                  </article>
-                ))}
-                <div className={styles.receiptTotal}>
-                  <span>Receipt total</span>
-                  <strong>
-                    {money(
-                      Number.isSafeInteger(receiptTotal) ? receiptTotal : 0,
-                    )}
-                  </strong>
-                </div>
-                <p className={styles.splitHint}>
-                  Your balance updates only after you confirm.
-                </p>
-              </form>
+              <ReceiptAddedScreen
+                people={people}
+                added={receiptAdded}
+                onDone={() => navigate("expenses", true)}
+              />
             )
           ) : view === "join" ? (
             <form
@@ -1363,6 +1293,7 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
                   ]);
                 setSettlerId(id);
                 setRole("settler");
+                forgetReceipt();
                 setNotice(`You’re now joining as ${name}.`);
                 navigate("overview", true);
               }}
@@ -1415,17 +1346,6 @@ export function MobileBill({ initialState = "populated", embedded = false }) {
             value={activeTab}
             onValueChange={(id) => navigate(id)}
           />
-        ) : view === "receipt" && receiptStage === "review" ? (
-          <div className={styles.actionBar}>
-            <Button
-              icon="check"
-              type="submit"
-              form="screen2-receipt-form"
-              className={styles.fullButton}
-            >
-              Confirm & add expense
-            </Button>
-          </div>
         ) : null}
         {notice?.paymentId ? (
           <UndoNotice

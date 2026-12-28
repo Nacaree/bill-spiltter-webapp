@@ -11,6 +11,7 @@ const productionControls = [
   "screen2-expenses.spec.js",
   "screen2-settle.spec.js",
   "screen2-people.spec.js",
+  "screen2-receipt.spec.js",
   "screen2-headers.spec.js",
   "screen2-entry.spec.js",
   "activity-time.spec.js",

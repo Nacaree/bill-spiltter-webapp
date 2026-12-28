@@ -71,23 +71,30 @@ export function createExampleActivity(now) {
   }));
 }
 
-export const exampleReceipt = [
-  {
-    id: "amok",
-    name: "Fish amok",
-    amount: "22.00",
-    people: ["nary", "sokha", "mali"],
+// What a scan of the sample photo reads. The second one trips over a faint line
+// and takes the 3 in $39.00 for an 8.
+const receiptScan = {
+  merchant: "Malis Phnom Penh",
+  date: "2026-10-29",
+  category: "meals",
+  items: [
+    { id: "amok", name: "Fish amok", amount: "22.00" },
+    { id: "greens", name: "Morning glory", amount: "8.00" },
+    { id: "tea", name: "Iced tea", amount: "9.00" },
+  ],
+  extras: {
+    subtotal: "39.00",
+    tax: "0.00",
+    service: "0.00",
+    discount: "0.00",
+    total: "39.00",
   },
-  {
-    id: "greens",
-    name: "Morning glory",
-    amount: "8.00",
-    people: ["nary", "sokha", "mali"],
+};
+export const exampleScans = {
+  clear: receiptScan,
+  check: {
+    ...receiptScan,
+    extras: { ...receiptScan.extras, total: "89.00" },
+    flagged: ["greens"],
   },
-  {
-    id: "tea",
-    name: "Iced tea",
-    amount: "9.00",
-    people: ["nary", "sokha", "mali"],
-  },
-];
+};
