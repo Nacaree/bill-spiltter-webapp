@@ -17,7 +17,7 @@ import { ExpenseCategoryIcon } from "./expense-category-icon";
 import { ExpenseCategoryShowcase } from "./expense-category-showcase";
 import { ExpenseTransportShowcase } from "./expense-transport-showcase";
 import { ExpenseDetailDrawer } from "./expense-detail-drawer";
-import { ExpenseNotFoundArt } from "./expense-empty-art";
+import { ExpenseNoResults } from "./expense-no-results";
 import { ExpenseDrawerShowcase } from "./expense-drawer-showcase";
 import { getExpenseCategory } from "./expense-categories";
 import { ReceiptText } from "./icons/receipt-text";
@@ -497,14 +497,12 @@ function ExpenseConcept({
                   )}
                 </div>
               ) : expenses.length > 0 ? (
-                <div className={styles.noResults}>
-                  <ExpenseNotFoundArt playing={!adding && !detailOpen} />
-                  <strong>No expenses found</strong>
-                  <p>Try another name or show everything.</p>
-                  <DesignButton variant="ghost" onClick={() => setQuery("")}>
-                    Clear search
-                  </DesignButton>
-                </div>
+                <ExpenseNoResults
+                  query={query}
+                  playing={!adding && !detailOpen}
+                  onClearSearch={() => setQuery("")}
+                  onShowAll={() => setFilter("All")}
+                />
               ) : (
                 <div className={styles.empty}>
                   <span className={styles.emptyArt} aria-hidden="true">

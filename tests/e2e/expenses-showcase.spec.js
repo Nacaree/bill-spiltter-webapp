@@ -1477,9 +1477,14 @@ test("expense concepts filter independently, preserve totals and disclose sample
       await expect(
         preview.getByText("Your share $37.00", { exact: true }),
       ).toBeVisible();
+    // Clears the words and keeps the tab. Atelier has a second one in its field.
     await preview
-      .getByRole("button", { name: "Clear filters", exact: true })
+      .getByRole("button", { name: "Clear search", exact: true })
+      .last()
       .click();
+    await expect(search).toHaveValue("");
+    await expect(preview.getByRole("listitem")).toHaveCount(1);
+    await preview.getByRole("button", { name: "All", exact: true }).click();
     await expect(preview.getByRole("listitem")).toHaveCount(3);
     await search.fill("Sokha");
     await expect(preview.getByRole("listitem")).toHaveCount(1);

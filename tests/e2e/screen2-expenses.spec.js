@@ -159,6 +159,18 @@ test("receipt edits preserve allocations and source while zoom and nested remova
   await expect(list.locator("number-flow-react")).toHaveAccessibleName(
     "$30.00",
   );
+  // That was the only receipt. Each button undoes what is hiding the rest.
+  await list.getByRole("searchbox").fill("tuk");
+  await list.getByText("Clear search", { exact: true }).click();
+  await expect(list.getByRole("searchbox")).toHaveValue("");
+  await expect(list.getByRole("listitem")).toHaveCount(0);
+  await list
+    .getByRole("button", { name: "Show all expenses", exact: true })
+    .click();
+  await expect(
+    list.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Recent activity" }),

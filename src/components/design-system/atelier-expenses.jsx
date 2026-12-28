@@ -9,7 +9,8 @@ import { ExpenseCategoryIcon } from "./expense-category-icon";
 import { getExpenseCategory } from "./expense-categories";
 import { ExpenseSearch } from "./expense-search";
 import { ButtonStrokeShimmer } from "./button-stroke-shimmer";
-import { ExpenseEmptyArt, ExpenseNotFoundArt } from "./expense-empty-art";
+import { ExpenseEmptyArt } from "./expense-empty-art";
+import { ExpenseNoResults } from "./expense-no-results";
 import styles from "./expenses-showcase.module.css";
 
 const money = (amount) => formatMoney(amount, "USD");
@@ -71,10 +72,6 @@ export function AtelierExpenses({
           .format(new Date(`${months[0]}-01T12:00:00Z`))
           .toUpperCase()
       : "ALL EXPENSES";
-
-  function clearSearch() {
-    onQueryChange("");
-  }
 
   return (
     <div className={styles.atelier} data-atelier-expenses>
@@ -184,14 +181,12 @@ export function AtelierExpenses({
           </ul>
         </div>
       ) : items.length > 0 ? (
-        <div className={styles.noResults}>
-          <ExpenseNotFoundArt playing={playing} />
-          <strong>No expenses found</strong>
-          <p>Try another name or show everything.</p>
-          <DesignButton variant="ghost" onClick={clearSearch}>
-            Clear search
-          </DesignButton>
-        </div>
+        <ExpenseNoResults
+          query={query}
+          playing={playing}
+          onClearSearch={() => onQueryChange("")}
+          onShowAll={() => onFilterChange("All")}
+        />
       ) : (
         <div className={styles.empty}>
           <ExpenseEmptyArt playing={playing} />

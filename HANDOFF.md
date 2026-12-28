@@ -62,8 +62,8 @@ sample data as before; `/b/[shareToken]` and its server actions are unchanged.
 
 Checks: `screen2-settle.spec.js` (7 tests) passes in Chromium, WebKit and iPhone
 emulation. 478 unit tests, lint, format and a production build pass.
-The full studio suite has one failure that is also on main (the old Clear filters
-button, below). `screen2-forms.spec.js:327` can also miss its animation window on
+The old Clear filters test, which failed here and on main, was corrected on
+Dec 28. `screen2-forms.spec.js:327` can miss its animation window on
 a busy computer; it fails the same way on untouched main.
 No real-phone or screen-reader check yet.
 
@@ -93,8 +93,8 @@ uploaded. Now also in Screen 2 (above); the real bill page is unchanged.
 
 Checks: 472 unit tests pass; axe, tap targets, label overlap and page overflow
 are clean at 320/393/1440 in Chromium and WebKit. Two studio Playwright tests
-fail here and on main: `expenses-showcase.spec.js:1424` looks for the old Clear
-filters button, and `design-navigation.spec.js:200` can miss its 1.1s window on a
+fail here and on main: `expenses-showcase.spec.js:1424` looked for the old Clear
+filters button (corrected Dec 28), and `design-navigation.spec.js:200` can miss its 1.1s window on a
 busy computer. No real-phone or screen-reader check yet.
 
 ## Shared receipt review — Nov 19
