@@ -2,7 +2,12 @@
 
 import { Collapsible } from "radix-ui";
 import { AnimatedMoney } from "@/components/ui/animated-money";
-import { Avatar, CURRENCY, money, people } from "./receipt-review-parts";
+import {
+  Avatar,
+  CURRENCY,
+  money,
+  useReviewPeople,
+} from "./receipt-review-parts";
 import { Chevron } from "./receipt-review-motion";
 import styles from "./receipt-review-concepts.module.css";
 
@@ -14,10 +19,9 @@ function Summary({ person, paid, children, chevron }) {
     <>
       <Avatar person={person} />
       <span>
-        {person.name}
-        {paid && <small>Paid the bill</small>}
-      </span>
-      <strong>{children}</strong>
+        {person.name} {paid && <small>Paid the bill</small>}
+      </span>{" "}
+      <strong>{children}</strong>{" "}
       {chevron ? <Chevron /> : <span className={styles.chevronSpace} />}
     </>
   );
@@ -25,6 +29,7 @@ function Summary({ person, paid, children, chevron }) {
 
 /** Each share opens to the exact amounts it is made of. */
 export function ShareBreakdown({ result, payerId }) {
+  const people = useReviewPeople();
   const { amounts, assignments = [], adjustments, rows, shares } = result;
   const difference =
     result.mismatch?.kind === "total"
@@ -71,13 +76,11 @@ export function ShareBreakdown({ result, payerId }) {
         return (
           <Collapsible.Root key={person.id} asChild>
             <li>
-              <Collapsible.Trigger
-                className={styles.breakdownRow}
-                aria-label={`${person.name}, ${money(shares.get(person.id))}${paid ? ", paid the bill" : ""}. How this adds up`}
-              >
+              <Collapsible.Trigger className={styles.breakdownRow}>
                 <Summary person={person} paid={paid} chevron>
                   {amount}
                 </Summary>
+                <span className={styles.srOnly}>How this adds up</span>
               </Collapsible.Trigger>
               <Collapsible.Content className={styles.foldContent}>
                 <dl className={styles.breakdown}>

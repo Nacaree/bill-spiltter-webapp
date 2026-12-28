@@ -2,10 +2,8 @@
 
 import { DialogPanel } from "./form-dialog";
 import { DesignButton, DesignCheckbox } from "./primitives";
-import { Avatar, people } from "./receipt-review-parts";
+import { Avatar, useReviewPeople } from "./receipt-review-parts";
 import styles from "./receipt-review-concepts.module.css";
-
-const everyone = people.map((person) => person.id);
 
 /** Large, thumb-reachable name rows; the item updates as you tap. */
 export function AssignSheet({
@@ -17,6 +15,8 @@ export function AssignSheet({
   onChange,
   onDone,
 }) {
+  const people = useReviewPeople();
+  const everyone = people.map((person) => person.id);
   const all = peopleIds.length === everyone.length;
   const mixed = !all && peopleIds.length > 0;
   return (
@@ -29,17 +29,19 @@ export function AssignSheet({
       description={itemName}
     >
       <div className={styles.sheetBody}>
-        <div className={styles.sheetEveryone}>
-          <DesignCheckbox
-            ref={(input) => {
-              if (input) input.indeterminate = mixed;
-            }}
-            checked={all}
-            onChange={() => onChange(all ? [] : everyone)}
-          >
-            Everyone
-          </DesignCheckbox>
-        </div>
+        {people.length > 1 && (
+          <div className={styles.sheetEveryone}>
+            <DesignCheckbox
+              ref={(input) => {
+                if (input) input.indeterminate = mixed;
+              }}
+              checked={all}
+              onChange={() => onChange(all ? [] : everyone)}
+            >
+              Everyone
+            </DesignCheckbox>
+          </div>
+        )}
         <ul className={styles.sheetPeople}>
           {people.map((person) => {
             const on = peopleIds.includes(person.id);
@@ -58,14 +60,16 @@ export function AssignSheet({
                   <Avatar person={person} />
                   {person.name}
                 </DesignCheckbox>
-                <DesignButton
-                  variant="ghost"
-                  className={styles.sheetOnly}
-                  aria-label={`Only ${person.name}`}
-                  onClick={() => onChange([person.id])}
-                >
-                  Only
-                </DesignButton>
+                {people.length > 1 && (
+                  <DesignButton
+                    variant="ghost"
+                    className={styles.sheetOnly}
+                    aria-label={`Only ${person.name}`}
+                    onClick={() => onChange([person.id])}
+                  >
+                    Only
+                  </DesignButton>
+                )}
               </li>
             );
           })}

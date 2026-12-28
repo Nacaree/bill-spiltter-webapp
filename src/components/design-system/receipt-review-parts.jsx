@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { createContext, useContext, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import { AnimatedMoney } from "@/components/ui/animated-money";
 import { formatMoney, parseMoneyToMinor, splitEqually } from "@/lib/money";
@@ -26,6 +26,15 @@ const startingItems = [
 
 export const money = (amountMinor) => formatMoney(amountMinor, CURRENCY);
 export const personById = (id) => people.find((person) => person.id === id);
+
+// Items first also runs on real bills; the sample group is only the default.
+const ReviewPeople = createContext(people);
+export const ReviewPeopleProvider = ReviewPeople.Provider;
+export const useReviewPeople = () => useContext(ReviewPeople);
+export function useFindPerson() {
+  const group = useReviewPeople();
+  return (id) => group.find((person) => person.id === id);
+}
 
 export function unitMinor(price) {
   try {
@@ -153,11 +162,12 @@ export function Avatar({ person, size = "medium", className }) {
 }
 
 export function AvatarStack({ ids, max = ids.length }) {
+  const findPerson = useFindPerson();
   const hidden = Math.max(ids.length - max, 0);
   return (
     <span className={styles.avatarStack} aria-hidden="true">
       {ids.slice(0, max).map((id) => (
-        <Avatar key={id} person={personById(id)} size="tiny" />
+        <Avatar key={id} person={findPerson(id)} size="tiny" />
       ))}
       {hidden > 0 && <span className={styles.avatarMore}>+{hidden}</span>}
     </span>

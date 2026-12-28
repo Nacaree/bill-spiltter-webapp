@@ -18,7 +18,7 @@ import {
 vi.mock("next/image", () => ({ default: () => null }));
 // jsdom can't run the custom element behind the animated digits.
 vi.mock("@/components/ui/animated-money", () => ({
-  AnimatedMoney: ({ amountMinor }) => amountMinor / 100,
+  AnimatedMoney: ({ amountMinor }) => `$${(amountMinor / 100).toFixed(2)}`,
 }));
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ it("puts a removed item back where it was", async () => {
   const names = () =>
     screen
       .getAllByRole("button", { name: /shared by: / })
-      .map((node) => node.getAttribute("aria-label").split(" shared")[0]);
+      .map((node) => node.textContent.split(" shared")[0]);
   const before = names();
   fireEvent.click(button(/^Edit Morning glory/));
   fireEvent.click(button("Remove item"));
@@ -134,11 +134,9 @@ it.each(["Clear scan", "Needs a check"])(
     await sheetClosed();
     let everyone = 0;
     for (const name of ["Nary", "Sokha", "Mali"]) {
-      const row = button(new RegExp(`^${name}, .*How this adds up`));
+      const row = button(new RegExp(`^${name} .*How this adds up`));
       const cents = (text) => Math.round(Number(text.replace("$", "")) * 100);
-      const share = cents(
-        row.getAttribute("aria-label").match(/\$\d+\.\d\d/)[0],
-      );
+      const share = cents(row.textContent.match(/\$\d+\.\d\d/)[0]);
       fireEvent.click(row);
       const parts = within(row.closest("li"))
         .getAllByRole("definition")
@@ -172,19 +170,17 @@ it("shows an equals sign only while the line's sum is true", () => {
 
 it("says what each person pays for a shared item", async () => {
   render(<GuidedReview />);
-  expect(
-    button("Iced tea shared by: Everyone, $3.00 each. Change"),
-  ).toHaveTextContent("$3.00 each");
-  // $22.00 can't be split three ways exactly.
-  const amok = button(
-    "Fish amok shared by: Everyone, about $7.33 each. Change",
+  expect(button("Iced tea shared by: Everyone $3.00 each")).toHaveTextContent(
+    "$3.00 each",
   );
-  expect(amok).toHaveTextContent("~$7.33 each");
+  // $22.00 can't be split three ways exactly.
+  const amok = button("Fish amok shared by: Everyone about $7.33 each");
+  expect(amok).toHaveTextContent("$7.33 each");
   fireEvent.click(amok);
   fireEvent.click(button("Only Nary"));
   fireEvent.click(button("Done"));
   await sheetClosed();
-  expect(button("Fish amok shared by: Only Nary. Change")).toBeVisible();
+  expect(button("Fish amok shared by: Only Nary")).toBeVisible();
 });
 
 it("counts the people it has no room to show", () => {

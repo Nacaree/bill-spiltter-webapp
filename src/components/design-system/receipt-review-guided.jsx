@@ -22,8 +22,9 @@ import {
   CURRENCY,
   money,
   people,
-  personById,
   PhoneHeader,
+  useFindPerson,
+  useReviewPeople,
 } from "./receipt-review-parts";
 import { ScanIcon } from "./receipt-scan-icon";
 import { Chevron, DrawnCheck, Reveal, Rise } from "./receipt-review-motion";
@@ -41,13 +42,6 @@ import { useKeyboardOpen } from "./use-keyboard-open";
 import receiptPhotoExample from "./assets/receipt-photo-example.webp";
 import styles from "./receipt-review-concepts.module.css";
 
-const everyone = people.map((person) => person.id);
-const payerOptions = people.map(({ id, name, initials, tone }) => ({
-  value: id,
-  label: name,
-  initials,
-  tone,
-}));
 const categoryOptions = expenseCategories.map(({ id, label }) => ({
   value: id,
   label,
@@ -69,38 +63,54 @@ const samples = {
   check: { label: "Needs a check", total: "49.90", flagged: ["greens"] },
 };
 
-function startingDraft(sample) {
+/** What a scan read, shared by everyone until someone says otherwise. */
+export function createReviewDraft(scan, { peopleIds, payerId }) {
+  const { items, extras, flagged = [], ...details } = scan;
   return {
-    items: [
-      ["amok", "Fish amok", "22.00"],
-      ["greens", "Morning glory", "8.00"],
-      ["tea", "Iced tea", "9.00"],
-    ].map(([id, name, price]) => ({
+    items: items.map(({ id, name, amount }) => ({
       id,
       name,
       quantity: "1",
-      price,
-      total: price,
-      peopleIds: everyone,
-      flagged: samples[sample].flagged.includes(id),
+      price: amount,
+      total: amount,
+      peopleIds,
+      flagged: flagged.includes(id),
     })),
-    details: {
-      merchant: "Malis Phnom Penh",
-      date: "2026-10-29",
-      payerId: people[0].id,
-      category: "meals",
-    },
-    extras: {
-      subtotal: "39.00",
-      tax: "3.90",
-      service: "2.00",
-      discount: "0.00",
-      total: samples[sample].total,
-    },
+    details: { ...details, payerId },
+    extras,
     method: "proportional",
     custom: {},
+    // The mismatch someone has already said to keep.
+    acceptedKey: null,
   };
 }
+
+function startingDraft(sample) {
+  const { total, flagged } = samples[sample];
+  return createReviewDraft(
+    {
+      merchant: "Malis Phnom Penh",
+      date: "2026-10-29",
+      category: "meals",
+      items: [
+        { id: "amok", name: "Fish amok", amount: "22.00" },
+        { id: "greens", name: "Morning glory", amount: "8.00" },
+        { id: "tea", name: "Iced tea", amount: "9.00" },
+      ],
+      extras: {
+        subtotal: "39.00",
+        tax: "3.90",
+        service: "2.00",
+        discount: "0.00",
+        total,
+      },
+      flagged,
+    },
+    { peopleIds: people.map((person) => person.id), payerId: people[0].id },
+  );
+}
+
+const samplePhoto = { src: receiptPhotoExample, sample: true };
 
 function toMinor(value, options) {
   try {
@@ -130,16 +140,18 @@ function validQuantity(value) {
   }
 }
 
-function sharedByLabel(ids) {
+function sharedByLabel(ids, group) {
   if (!ids.length) return "Choose who shared it";
-  if (ids.length === everyone.length) return "Everyone";
-  const names = ids.map((id) => personById(id).name);
+  const names = group
+    .filter(({ id }) => ids.includes(id))
+    .map(({ name }) => name);
   if (names.length === 1) return `Only ${names[0]}`;
+  if (names.length === group.length) return "Everyone";
   return names.length === 2 ? names.join(" & ") : `${names.length} people`;
 }
 
 /** The same amounts, checks and allocation as the live receipt form. */
-function review({ items, extras, method, custom, details }) {
+function review({ items, extras, method, custom, details }, everyone) {
   const rows = items.map((item) => {
     const totalMinor = toMinor(item.total);
     return {
@@ -358,29 +370,56 @@ function amountEach({ peopleIds, totalMinor, invalid }) {
 }
 
 function SharedBy({ item, onOpen, showAmount = true }) {
-  const label = sharedByLabel(item.peopleIds);
+  const label = sharedByLabel(item.peopleIds, useReviewPeople());
   const chosen = item.peopleIds.length > 0;
   const each = showAmount ? amountEach(item) : null;
-  const spoken = each && `, ${each.exact ? "" : "about "}${each.text}`;
   return (
     <DesignButton
       variant="ghost"
       icon={chosen ? undefined : "people"}
       className={cn(styles.sharedBy, !chosen && styles.sharedByEmpty)}
       aria-haspopup="dialog"
-      aria-label={`${item.name || "New item"} shared by: ${label}${spoken ?? ""}. Change`}
       onClick={(event) => onOpen(item, event.currentTarget)}
     >
+      {/* Named by what it shows, so asking for it by voice works too. */}
+      <span className={styles.srOnly}>
+        {item.name || "New item"} shared by:
+      </span>{" "}
       {chosen && <AvatarStack ids={item.peopleIds} max={3} />}
-      <span className={styles.sharedNames}>{label}</span>
+      <span className={styles.sharedNames}>{label}</span>{" "}
       {each && (
         <span className={styles.sharedEach}>
-          {each.exact ? "" : "~"}
+          {!each.exact && (
+            <>
+              <span className={styles.srOnly}>about</span>{" "}
+              <span aria-hidden="true">~</span>
+            </>
+          )}
           {each.text}
         </span>
       )}
       <Chevron />
     </DesignButton>
+  );
+}
+
+/** A chosen file is shown as it is; some phone formats have no preview. */
+function ReceiptPhoto({ photo }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <p className={styles.photoFailed}>This photo can’t be shown here.</p>
+    );
+  return (
+    <Image
+      src={photo.src}
+      alt="Original receipt photo"
+      {...(photo.sample
+        ? { sizes: "(max-width: 600px) 100vw, 560px" }
+        : { width: 900, height: 1125, unoptimized: true })}
+      className={styles.photoLarge}
+      onError={() => setFailed(true)}
+    />
   );
 }
 
@@ -510,15 +549,25 @@ function LineEditor({ item, isNew, update, onAssign, onRemove, onDone }) {
   );
 }
 
-function GuidedPhone({ sample }) {
-  const [state, setState] = useState(() => startingDraft(sample));
+/**
+ * Items first itself: the page under its heading, and its bottom bar. The page
+ * owns the draft, so leaving the review and coming back loses nothing.
+ */
+export function ItemsFirstReview({
+  draft: state,
+  onDraftChange: setState,
+  photo = samplePhoto,
+  heading: Heading = "h5",
+  onAdd,
+}) {
+  const group = useReviewPeople();
+  const findPerson = useFindPerson();
+  const everyone = useMemo(() => group.map((person) => person.id), [group]);
   const [editing, setEditing] = useState(null);
   const [newItemId, setNewItemId] = useState(null);
   const [photoOpen, setPhotoOpen] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
-  const [acceptedKey, setAcceptedKey] = useState(null);
   const [trayOpen, setTrayOpen] = useState(false);
   const [removed, setRemoved] = useState(null); // { item, index } until undone
   // Contents outlive `open`, so a closing sheet doesn't change mid-animation.
@@ -536,9 +585,8 @@ function GuidedPhone({ sample }) {
   const confirmButton = useRef(null);
   const justAnswered = useRef(false);
   const lines = useRef(new Map());
-  const nextId = useRef(1);
-  const result = useMemo(() => review(state), [state]);
-  const { details, extras, method, custom } = state;
+  const result = useMemo(() => review(state, everyone), [state, everyone]);
+  const { details, extras, method, custom, acceptedKey } = state;
   const category = getExpenseCategory(details.category);
   const checks = reviewChecks(result, {
     acceptedKey,
@@ -561,23 +609,7 @@ function GuidedPhone({ sample }) {
         item.id === id ? { ...item, ...patch } : item,
       ),
     }));
-  const draft = {
-    shares: result.shares,
-    totalMinor: result.totalMinor,
-    payerId: details.payerId,
-    merchant: details.merchant.trim() || "Receipt",
-    reset() {
-      setState(startingDraft(sample));
-      setEditing(null);
-      setRemoved(null);
-      setPhotoOpen(false);
-      setConfirmed(false);
-      setDetailsOpen(false);
-      setExtrasOpen(false);
-      setAcceptedKey(null);
-      setTrayOpen(false);
-    },
-  };
+  const merchant = details.merchant.trim() || "Receipt";
 
   // Bring a problem to the top of the screen, clear of the bottom bar.
   function reveal(find, focus) {
@@ -644,8 +676,10 @@ function GuidedPhone({ sample }) {
       );
     }
     if (check.item) updateItem(check.item.id, { flagged: false });
-    else if (answer === "keep") setAcceptedKey(mismatchKey(result.mismatch));
-    else
+    else if (answer === "keep") {
+      const key = mismatchKey(result.mismatch);
+      setState((now) => ({ ...now, acceptedKey: key }));
+    } else
       setState((now) => ({
         ...now,
         extras: { ...now.extras, ...check.fix.extras },
@@ -661,13 +695,25 @@ function GuidedPhone({ sample }) {
   }
   // An amount in doubt needs an answer before the expense is added.
   function submit() {
-    if (!amountCheck) return setConfirmed(true);
+    if (!amountCheck)
+      return onAdd({
+        merchant,
+        date: details.date,
+        category: details.category,
+        payerId: details.payerId,
+        totalMinor: result.totalMinor,
+        items: result.rows,
+        // Only the people who had something, as the ledger records it.
+        shares: new Map(
+          result.involved.map((id) => [id, result.shares.get(id)]),
+        ),
+      });
     setTrayOpen(true);
     requestAnimationFrame(() => checksNode.current?.focus());
   }
 
   function addItem() {
-    const id = `new-${nextId.current++}`;
+    const id = `new-${Date.now()}`;
     setState((now) => ({
       ...now,
       items: [
@@ -735,21 +781,6 @@ function GuidedPhone({ sample }) {
     }));
   }
 
-  if (confirmed)
-    return (
-      <>
-        <PhoneHeader title="Added to the bill" back={null} centered />
-        <ReviewDone
-          merchant={draft.merchant}
-          date={details.date}
-          payerId={details.payerId}
-          totalMinor={result.totalMinor}
-          shares={result.shares}
-          onReset={draft.reset}
-        />
-      </>
-    );
-
   const { amounts } = result;
   const undo = removed && (
     <UndoRemoval
@@ -772,16 +803,10 @@ function GuidedPhone({ sample }) {
 
   return (
     <>
-      <PhoneHeader
-        eyebrow="ALMOST THERE"
-        title="Check the receipt"
-        caption="Tap a line to fix it. Tap the names to share it."
-        back={<ScanIcon name="back" />}
-      />
       <div className={styles.body}>
         <Disclosure
-          label={draft.merchant}
-          summary={`${personById(details.payerId).name} paid · ${formatPickerDate(details.date)} · ${category.label}`}
+          label={merchant}
+          summary={`${findPerson(details.payerId).name} paid · ${formatPickerDate(details.date)} · ${category.label}`}
           open={detailsOpen}
           onOpenChange={setDetailsOpen}
           triggerRef={detailsTrigger}
@@ -797,7 +822,12 @@ function GuidedPhone({ sample }) {
             <SelectControl
               person
               aria-label="Paid by"
-              options={payerOptions}
+              options={group.map(({ id, name, initials, tone }) => ({
+                value: id,
+                label: name,
+                initials,
+                tone,
+              }))}
               value={details.payerId}
               onValueChange={(payerId) => setDetail({ payerId })}
             />
@@ -832,12 +862,7 @@ function GuidedPhone({ sample }) {
                 </DesignButton>
               </Collapsible.Trigger>
               <Collapsible.Content className={styles.foldContent}>
-                <Image
-                  src={receiptPhotoExample}
-                  alt="Original receipt photo"
-                  sizes="340px"
-                  className={styles.photoLarge}
-                />
+                <ReceiptPhoto photo={photo} />
               </Collapsible.Content>
             </Collapsible.Root>
           </div>
@@ -964,7 +989,7 @@ function GuidedPhone({ sample }) {
                 {result.involved.map((id) => (
                   <Field
                     key={id}
-                    label={personById(id).name}
+                    label={findPerson(id).name}
                     // Phones' decimal keypads have no minus sign.
                     inputMode="text"
                     value={custom[id] ?? "0.00"}
@@ -1000,7 +1025,7 @@ function GuidedPhone({ sample }) {
         </div>
 
         <section className={styles.sharesBlock} aria-label="Shares">
-          <h5>Who pays what</h5>
+          <Heading>Who pays what</Heading>
           {result.shares.size > 0 && (
             <p className={styles.sharesHint}>
               Tap a name to see how it adds up.
@@ -1025,6 +1050,8 @@ function GuidedPhone({ sample }) {
               <CheckTray
                 ref={checksNode}
                 checks={checks}
+                cropped={photo.sample}
+                heading={Heading}
                 open={trayOpen && !keyboardOpen}
                 onOpenChange={setTrayOpen}
                 onAnswer={answerCheck}
@@ -1099,6 +1126,44 @@ function GuidedPhone({ sample }) {
           onDone={() => closeSheet()}
         />
       )}
+    </>
+  );
+}
+
+function GuidedPhone({ sample }) {
+  const [draft, setDraft] = useState(() => startingDraft(sample));
+  const [added, setAdded] = useState(null);
+  if (added)
+    return (
+      <>
+        <PhoneHeader title="Added to the bill" back={null} centered />
+        <ReviewDone {...added}>
+          <DesignButton
+            variant="ghost"
+            icon="replay"
+            onClick={() => {
+              setDraft(startingDraft(sample));
+              setAdded(null);
+            }}
+          >
+            Review again
+          </DesignButton>
+        </ReviewDone>
+      </>
+    );
+  return (
+    <>
+      <PhoneHeader
+        eyebrow="ALMOST THERE"
+        title="Check the receipt"
+        caption="Tap a line to fix it. Tap the names to share it."
+        back={<ScanIcon name="back" />}
+      />
+      <ItemsFirstReview
+        draft={draft}
+        onDraftChange={setDraft}
+        onAdd={setAdded}
+      />
     </>
   );
 }

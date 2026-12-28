@@ -136,11 +136,12 @@ test("the shared receipt button supports keyboard file selection and local revie
   await page
     .getByRole("button", { name: "Preview with example items", exact: true })
     .click();
+  await page.getByRole("button", { name: "Add expense", exact: true }).click();
   await page
-    .getByRole("button", { name: "Confirm & add expense", exact: true })
+    .getByRole("button", { name: "See all expenses", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: /Lunch at Malis/ }),
+    page.getByRole("button", { name: /Malis Phnom Penh/ }),
   ).toContainText("$39.00");
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(

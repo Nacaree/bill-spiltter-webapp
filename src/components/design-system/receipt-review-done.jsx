@@ -3,27 +3,28 @@
 import { AnimatedMoney } from "@/components/ui/animated-money";
 import { formatPickerDate } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
-import { DesignButton } from "./primitives";
 import { ConfirmationMark, Rise } from "./receipt-review-motion";
 import {
   Avatar,
   CURRENCY,
   money,
-  people,
-  personById,
+  useFindPerson,
+  useReviewPeople,
 } from "./receipt-review-parts";
 import styles from "./receipt-review-concepts.module.css";
 
-/** The added expense, on the receipt it came from. */
+/** The added expense, on the receipt it came from. `children` is what’s next. */
 export function ReviewDone({
   merchant,
   date,
   payerId,
   totalMinor,
   shares,
-  onReset,
+  heading: Heading = "h5",
+  children,
 }) {
-  const payer = personById(payerId);
+  const people = useReviewPeople();
+  const payer = useFindPerson()(payerId);
   const owedMinor = totalMinor - (shares.get(payerId) ?? 0);
 
   function standing(person) {
@@ -48,7 +49,7 @@ export function ReviewDone({
               Paid by {payer.name} · {formatPickerDate(date)}
             </p>
           </div>
-          <h5>Everyone’s share</h5>
+          <Heading>Everyone’s share</Heading>
           <ul>
             {people.map((person) => (
               <li key={person.id}>
@@ -64,9 +65,7 @@ export function ReviewDone({
         </Rise>
         <ConfirmationMark className={styles.doneMark} />
       </div>
-      <DesignButton variant="ghost" icon="replay" onClick={onReset}>
-        Review again
-      </DesignButton>
+      {children}
     </div>
   );
 }
