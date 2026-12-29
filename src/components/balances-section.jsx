@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { OwnerQrSettings } from "@/components/owner-qr-settings";
-import { PayOwnerQr } from "@/components/pay-owner-qr";
+import { LiveSettle } from "@/components/live-settle";
 import {
   RemoveSettlementForm,
   SettlementForm,
 } from "@/components/settlement-form";
 import { formatMoney } from "@/lib/money";
 import { paymentQrEligible } from "@/lib/payment-qr";
+import { reportAppError } from "@/server/monitoring";
 import { getPaymentMethod } from "@/server/payment-methods";
 import { getBillLedger, PhaseThreeSetupError } from "@/server/settlements";
+
+const initialsOf = (name) =>
+  [...name.trim()].slice(0, 2).join("").toUpperCase();
 
 export async function BalancesSection({ bill, participant, shareToken }) {
   let ledger;
@@ -44,230 +48,208 @@ export async function BalancesSection({ bill, participant, shareToken }) {
     currentParticipantId: participant?.id,
     shareToken,
   };
-  const settled = ledger.transfers.length === 0;
   const manualId = randomUUID();
+  // Someone who left with nothing on the bill has no place at the table.
+  const seated = ledger.balances.filter(
+    (person) =>
+      !person.deactivated_at ||
+      person.entries.length ||
+      person.sentMinor ||
+      person.receivedMinor,
+  );
+  const seatName = (person) =>
+    `${person.display_name}${person.deactivated_at ? " (inactive)" : ""}`;
   return (
-    <section id="balances" className="app-panel mt-8">
-      <p className="text-brand text-sm font-bold tracking-widest uppercase">
-        Settle up
-      </p>
-      <h2 className="text-foreground mt-2 text-2xl font-bold">
-        Balances & payments
-      </h2>
-      <p className="text-muted mt-2 text-sm leading-6">
-        Includes all confirmed expenses and recorded payments. Expense filters
-        do not change these balances.
-      </p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {ledger.balances.map((person) => (
-          <article
-            key={person.id}
-            className="glass-summary min-w-0 p-[var(--ds-panel-padding)]"
-          >
-            <p
-              id={`balance-${person.id}-name`}
-              className="text-foreground font-semibold break-words"
-            >
-              {person.display_name}
-              {person.deactivated_at ? " (inactive)" : ""}
+    <section id="balances" className="mt-8">
+      <LiveSettle
+        ledger={{
+          // Only what the browser needs to redo the sums.
+          people: seated.map((person) => ({
+            id: person.id,
+            display_name: seatName(person),
+            initials: initialsOf(person.display_name),
+            is_creator: person.is_creator,
+          })),
+          expenses: ledger.expenses.map((expense) => ({
+            id: expense.id,
+            description: expense.description,
+            amount_minor: expense.amount_minor,
+            paid_by_participant_id: expense.paid_by_participant_id,
+            shares: expense.shares,
+          })),
+          settlements: ledger.settlements.map((payment) => ({
+            id: payment.id,
+            from_participant_id: payment.from_participant_id,
+            to_participant_id: payment.to_participant_id,
+            amount_minor: payment.amount_minor,
+            updated_at: payment.updated_at,
+          })),
+        }}
+        currency={bill.currency}
+        currentId={participant?.id}
+        shareToken={shareToken}
+        qrTransfers={ledger.transfers.filter((transfer) =>
+          paymentQrEligible(method, { ...transfer, currency: bill.currency }),
+        )}
+        hasOwnerQr={Boolean(method)}
+      />
+      <div className="app-panel mt-4">
+        {ledger.transfers.length ? (
+          <>
+            <h3 className="text-foreground text-lg font-bold">
+              Suggested payments
+            </h3>
+            <p className="text-muted mt-1 text-sm">
+              These leave everyone even. Pay outside the app, then record it.
             </p>
-            <p
-              className={`mt-1 text-lg font-bold break-words ${person.netMinor < 0 ? "text-amber-800" : "text-brand"}`}
-            >
-              {person.netMinor === 0
-                ? "Settled"
-                : `${person.netMinor < 0 ? "Owes" : "Is owed"} ${formatMoney(Math.abs(person.netMinor), bill.currency)}`}
-            </p>
-            <details className="mt-3 text-sm">
-              <summary
-                aria-describedby={`balance-${person.id}-name`}
-                className="text-foreground cursor-pointer font-semibold"
-              >
-                How this balance is calculated
-              </summary>
-              <dl className="text-muted mt-3 grid grid-cols-2 gap-2 [&_dd]:text-right [&_dd]:break-all">
-                <dt>Paid for expenses</dt>
-                <dd>{formatMoney(person.paidMinor, bill.currency)}</dd>
-                <dt>Assigned shares</dt>
-                <dd>−{formatMoney(person.shareMinor, bill.currency)}</dd>
-                <dt>Payments sent</dt>
-                <dd>+{formatMoney(person.sentMinor, bill.currency)}</dd>
-                <dt>Payments received</dt>
-                <dd>−{formatMoney(person.receivedMinor, bill.currency)}</dd>
-              </dl>
-              {person.entries.length ? (
-                <ul className="border-line mt-3 space-y-3 border-t pt-3">
-                  {person.entries.map((entry) => (
-                    <li key={entry.expenseId}>
-                      <p className="text-foreground font-medium break-words">
-                        {entry.description}
-                      </p>
-                      <p className="text-muted mt-1 text-xs">
-                        Paid {formatMoney(entry.paidMinor, bill.currency)} ·
-                        Share {formatMoney(entry.shareMinor, bill.currency)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted mt-3">No expense contributions.</p>
-              )}
-            </details>
-          </article>
-        ))}
-      </div>
-      {settled ? (
-        <div
-          role="status"
-          className="rounded-control bg-tint text-brand mt-6 p-5 font-semibold"
-        >
-          {ledger.expenses.length || ledger.settlements.length
-            ? "All settled! Everyone’s balance is zero."
-            : "No payments needed. Add an expense to start splitting."}
-        </div>
-      ) : (
-        <>
-          <h3 className="text-foreground mt-7 text-lg font-bold">
-            Suggested transfers
-          </h3>
-          <p className="text-muted mt-1 text-sm">
-            These transfers settle everyone’s balance. Make the payment outside
-            the app, then record it.
-          </p>
-          <div className="mt-4 grid gap-4">
-            {ledger.transfers.map((transfer) => {
-              const requestId = randomUUID();
-              return (
-                <article
+            <ul className="divide-line mt-4 divide-y">
+              {ledger.transfers.map((transfer) => (
+                <li
                   key={`${transfer.fromParticipantId}-${transfer.toParticipantId}`}
-                  className="rounded-card border-line min-w-0 border p-4 sm:p-5"
+                  className="text-foreground flex justify-between gap-4 py-3 first:pt-0 last:pb-0"
                 >
-                  <p
-                    id={`transfer-${requestId}`}
-                    className="text-foreground font-semibold break-words"
-                  >
+                  <span className="min-w-0 break-words">
                     {names.get(transfer.fromParticipantId)} →{" "}
                     {names.get(transfer.toParticipantId)}
-                  </p>
-                  <p className="text-brand mt-1 text-xl font-bold">
+                  </span>
+                  <span className="font-semibold whitespace-nowrap">
                     {formatMoney(transfer.amountMinor, bill.currency)}
-                  </p>
-                  {paymentQrEligible(method, {
-                    ...transfer,
-                    currency: bill.currency,
-                  }) ? (
-                    <PayOwnerQr
-                      key={`${method.id}-${method.updated_at}-${transfer.amountMinor}`}
-                      shareToken={shareToken}
-                      transfer={transfer}
-                    />
-                  ) : null}
-                  {participant ? (
-                    <details className="mt-4">
-                      <summary
-                        aria-describedby={`transfer-${requestId}`}
-                        className="text-brand cursor-pointer text-sm font-semibold"
-                      >
-                        Record this payment
-                      </summary>
-                      <div className="mt-4">
-                        <SettlementForm
-                          key={requestId}
-                          settlementId={requestId}
-                          bill={formBill}
-                          transfer={transfer}
-                        />
-                      </div>
-                    </details>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {participant && ledger.participants.length > 1 ? (
-        <details className="border-line mt-6 border-t pt-5">
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        <details className="border-line mt-6 border-t pt-5 first:mt-0 first:border-t-0 first:pt-0">
           <summary className="text-brand cursor-pointer font-semibold">
-            Record another payment
+            How each balance adds up
           </summary>
-          <p className="text-muted mt-3 text-sm">
-            Record the actual amount transferred, including partial payments.
-            This updates the remaining balances.
+          <p className="text-muted mt-3 text-sm leading-6">
+            Includes all confirmed expenses and recorded payments. Expense
+            filters do not change these balances.
           </p>
-          <div className="mt-4">
-            <SettlementForm
-              key={manualId}
-              bill={formBill}
-              settlementId={manualId}
-            />
-          </div>
+          <ul className="divide-line mt-4 divide-y">
+            {seated.map((person) => (
+              <li key={person.id} className="py-4 text-sm first:pt-0 last:pb-0">
+                <h3 className="text-foreground font-semibold break-words">
+                  {seatName(person)}:{" "}
+                  {person.netMinor === 0
+                    ? "settled"
+                    : `${person.netMinor < 0 ? "owes" : "is owed"} ${formatMoney(Math.abs(person.netMinor), bill.currency)}`}
+                </h3>
+                <dl className="text-muted mt-3 grid grid-cols-2 gap-2 [&_dd]:text-right [&_dd]:break-all">
+                  <dt>Paid for expenses</dt>
+                  <dd>{formatMoney(person.paidMinor, bill.currency)}</dd>
+                  <dt>Assigned shares</dt>
+                  <dd>−{formatMoney(person.shareMinor, bill.currency)}</dd>
+                  <dt>Payments sent</dt>
+                  <dd>+{formatMoney(person.sentMinor, bill.currency)}</dd>
+                  <dt>Payments received</dt>
+                  <dd>−{formatMoney(person.receivedMinor, bill.currency)}</dd>
+                </dl>
+                {person.entries.length ? (
+                  <ul className="border-line mt-3 space-y-3 border-t pt-3">
+                    {person.entries.map((entry) => (
+                      <li key={entry.expenseId}>
+                        <p className="text-foreground font-medium break-words">
+                          {entry.description}
+                        </p>
+                        <p className="text-muted mt-1 text-xs">
+                          Paid {formatMoney(entry.paidMinor, bill.currency)} ·
+                          Share {formatMoney(entry.shareMinor, bill.currency)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted mt-3">No expense contributions.</p>
+                )}
+              </li>
+            ))}
+          </ul>
         </details>
-      ) : !participant ? (
-        <p className="text-muted mt-5 text-sm">
-          Join this bill to record or correct payments.
-        </p>
-      ) : null}
-      <h3 className="text-foreground mt-7 text-lg font-bold">
-        Payment history
-      </h3>
-      {ledger.settlements.length ? (
-        <ul className="divide-line mt-4 divide-y">
-          {ledger.settlements.map((payment) => (
-            <li key={payment.id} className="py-4 first:pt-0">
-              <p
-                id={`payment-${payment.id}`}
-                className="text-foreground font-semibold break-words"
-              >
-                {names.get(payment.from_participant_id)} paid{" "}
-                {names.get(payment.to_participant_id)}{" "}
-                {formatMoney(payment.amount_minor, bill.currency)}
-              </p>
-              <p className="text-muted mt-1 text-xs">
-                {payment.settled_at.slice(0, 10)} · Recorded by{" "}
-                {names.get(payment.created_by_participant_id)}
-              </p>
-              {payment.notes ? (
-                <p className="text-muted mt-2 text-sm break-words whitespace-pre-wrap">
-                  {payment.notes}
+        {participant && ledger.participants.length > 1 ? (
+          <details className="border-line mt-6 border-t pt-5">
+            <summary className="text-brand cursor-pointer font-semibold">
+              Record another payment
+            </summary>
+            <p className="text-muted mt-3 text-sm">
+              For payments between other people, an earlier date or a note.
+              Partial payments are fine.
+            </p>
+            <div className="mt-4">
+              <SettlementForm
+                key={manualId}
+                bill={formBill}
+                settlementId={manualId}
+              />
+            </div>
+          </details>
+        ) : !participant ? (
+          <p className="text-muted mt-5 text-sm">
+            Join this bill to record or correct payments.
+          </p>
+        ) : null}
+        <h3 className="text-foreground mt-7 text-lg font-bold">
+          Payment history
+        </h3>
+        {ledger.settlements.length ? (
+          <ul className="divide-line mt-4 divide-y">
+            {ledger.settlements.map((payment) => (
+              <li key={payment.id} className="py-4 first:pt-0">
+                <p
+                  id={`payment-${payment.id}`}
+                  className="text-foreground font-semibold break-words"
+                >
+                  {names.get(payment.from_participant_id)} paid{" "}
+                  {names.get(payment.to_participant_id)}{" "}
+                  {formatMoney(payment.amount_minor, bill.currency)}
                 </p>
-              ) : null}
-              {participant ? (
-                <details className="mt-3">
-                  <summary
-                    aria-describedby={`payment-${payment.id}`}
-                    className="text-brand cursor-pointer text-sm font-semibold"
-                  >
-                    Correct payment record
-                  </summary>
-                  <div className="mt-4">
-                    <SettlementForm
-                      key={payment.updated_at}
-                      bill={formBill}
-                      settlement={payment}
-                    />
-                    <RemoveSettlementForm
-                      settlement={payment}
-                      shareToken={shareToken}
-                    />
-                  </div>
-                </details>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted mt-3 text-sm">No payments recorded yet.</p>
-      )}
-      {participant?.is_creator ? (
-        <OwnerQrSettings
-          key={method?.updated_at ?? "none"}
-          method={method}
-          currency={bill.currency}
-          shareToken={shareToken}
-        />
-      ) : null}
+                <p className="text-muted mt-1 text-xs">
+                  {payment.settled_at.slice(0, 10)} · Recorded by{" "}
+                  {names.get(payment.created_by_participant_id)}
+                </p>
+                {payment.notes ? (
+                  <p className="text-muted mt-2 text-sm break-words whitespace-pre-wrap">
+                    {payment.notes}
+                  </p>
+                ) : null}
+                {participant ? (
+                  <details className="mt-3">
+                    <summary
+                      aria-describedby={`payment-${payment.id}`}
+                      className="text-brand cursor-pointer text-sm font-semibold"
+                    >
+                      Correct payment record
+                    </summary>
+                    <div className="mt-4">
+                      <SettlementForm
+                        key={payment.updated_at}
+                        bill={formBill}
+                        settlement={payment}
+                      />
+                      <RemoveSettlementForm
+                        settlement={payment}
+                        shareToken={shareToken}
+                      />
+                    </div>
+                  </details>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted mt-3 text-sm">No payments recorded yet.</p>
+        )}
+        {participant?.is_creator ? (
+          <OwnerQrSettings
+            key={method?.updated_at ?? "none"}
+            method={method}
+            currency={bill.currency}
+            shareToken={shareToken}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }
-import { reportAppError } from "@/server/monitoring";

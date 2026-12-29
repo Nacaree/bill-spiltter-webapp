@@ -1897,12 +1897,15 @@ the migration is applied. Existing expenses and receipt drafts are preserved.
 Hosted application has not been confirmed. The user manages hosted migrations;
 do not rerun this migration if it has already succeeded on that project.
 
-After migration, the bill page shows **Balances & payments** below **People**.
-Each person has an **Owes**, **Is owed**, or **Settled** status and an expandable
-explanation. Suggested transfers appear for nonzero balances. Joined members
-can record payments and use **Payment history** to correct or remove records.
-The creator sees **Owner ABA QR settings**; **Pay with ABA QR** appears only for
-an eligible owner-directed transfer after the owner saves a matching QR.
+After migration, the bill page shows **Settle up** below **People**: the
+Atelier Orbit ring, where people sit further out the more they owe or are owed.
+Joined members pull someone to the ring, slide, or type an amount to record
+their own payment, with Undo for eight seconds. People who have not joined can
+look but not record. Below it are suggested payments, **How each balance adds
+up**, **Record another payment** (other people, earlier dates, notes) and
+**Payment history** to correct or remove records. The creator sees **Owner ABA
+QR settings**; a **Show …’s QR** button appears only for an eligible payment to
+the owner after they save a matching QR.
 
 - Balances come from a single database snapshot of confirmed expenses, their
   shares, and active settlement records. Expense history filters never change

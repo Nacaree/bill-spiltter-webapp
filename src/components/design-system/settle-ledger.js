@@ -1,24 +1,27 @@
 import { calculateBalances, suggestTransfers } from "@/lib/balances";
 import { formatMoney, parseMoneyToMinor } from "@/lib/money";
 
-const CURRENCY = "USD";
-export const money = (amountMinor) =>
-  formatMoney(Math.abs(amountMinor), CURRENCY);
+export const money = (amountMinor, currency = "USD") =>
+  formatMoney(Math.abs(amountMinor), currency);
+
+/** The smallest move worth making by hand: a dollar, or a thousand riel. */
+export const stepIn = (currency) => (currency === "KHR" ? 1000 : 100);
 
 /** Minor units, or null while the text is not an amount yet. */
-export function readAmount(value) {
+export function readAmount(value, currency = "USD") {
   try {
-    return parseMoneyToMinor(value, CURRENCY, { allowZero: true });
+    return parseMoneyToMinor(value, currency, { allowZero: true });
   } catch {
     return null;
   }
 }
 
-export function amountProblem(amountMinor, limitMinor) {
-  if (amountMinor === null) return "Enter an amount like 12.50.";
-  if (amountMinor === 0) return "Enter an amount above $0.00.";
+export function amountProblem(amountMinor, limitMinor, currency = "USD") {
+  if (amountMinor === null)
+    return `Enter an amount like ${currency === "KHR" ? "20000" : "12.50"}.`;
+  if (amountMinor === 0) return `Enter an amount above ${money(0, currency)}.`;
   if (amountMinor > limitMinor)
-    return `That’s more than the ${money(limitMinor)} left.`;
+    return `That’s more than the ${money(limitMinor, currency)} left.`;
   return "";
 }
 
@@ -39,8 +42,17 @@ const owedIn = (balances) =>
 const largestIn = (balances) =>
   Math.max(...balances.map((person) => Math.abs(person.netMinor)));
 
-/** Everything a Settle screen needs to know, as one person sees the bill. */
-export function describeSettling({ people, expenses, settlements, currentId }) {
+/**
+ * Everything a Settle screen needs to know, as one person sees the bill.
+ * Someone who has not joined has no `currentId`, so nothing is theirs to pay.
+ */
+export function describeSettling({
+  people,
+  expenses,
+  settlements,
+  currentId,
+  currency = "USD",
+}) {
   const participants = people.map((person, seat) => ({
     ...person,
     tone: tones[seat % tones.length],
@@ -68,6 +80,7 @@ export function describeSettling({ people, expenses, settlements, currentId }) {
 
   return {
     currentId,
+    currency,
     balances,
     me: balances.find((person) => person.id === currentId),
     mine,
@@ -98,19 +111,19 @@ export const nameIn = (balances, id) =>
   balances.find((person) => person.id === id).display_name;
 
 /** Payments between other people that are still open, in a sentence. */
-export function elsewhereText({ balances, elsewhere }) {
+export function elsewhereText({ balances, elsewhere, currency }) {
   if (elsewhere.length > 2)
     return `${elsewhere.length} payments between the others are still open.`;
   return elsewhere
     .map(
       (item) =>
-        `${nameIn(balances, item.fromParticipantId)} still owes ${nameIn(balances, item.toParticipantId)} ${money(item.amountMinor)}.`,
+        `${nameIn(balances, item.fromParticipantId)} still owes ${nameIn(balances, item.toParticipantId)} ${money(item.amountMinor, currency)}.`,
     )
     .join(" ");
 }
 
 /** What the notice says once a payment is on the bill. */
-export function recordedText(transfer, amountMinor) {
+export function recordedText(transfer, amountMinor, currency) {
   const left = transfer.amountMinor - amountMinor;
-  return `${money(amountMinor)} recorded.${left ? ` ${money(left)} left.` : ""}`;
+  return `${money(amountMinor, currency)} recorded.${left ? ` ${money(left, currency)} left.` : ""}`;
 }

@@ -8,6 +8,36 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Settle on the real bill page — Dec 29
+
+On `main`. It needs no migration. The promise ("who gets the next dinner") is
+**not** on the real page yet: it needs somewhere to be saved, so a migration the
+user applies.
+
+Settle (`/b/[shareToken]`, `balances-section.jsx` → `live-settle.jsx`):
+
+- Atelier Orbit replaces the balance cards, suggested-transfer forms and **Pay
+  with ABA QR** card. It shares `AtelierSettle` with Screen 2, which now takes a
+  currency (riel moves in steps of 1,000), saves that take time or fail, and
+  someone who has not joined (they can look, not record).
+- The record button counts as confirming the payment happened. Existing server
+  actions, validation, rate limits and stale checks are unchanged. Undo is the
+  existing remove action, offered once the server's copy has come back.
+- A retry of the same payment reuses its ID, so it is never recorded twice. When
+  the connection drops, the page does not refresh: Next would reload the browser
+  and lose the page. If the payment did arrive, the form clears and says so.
+- The owner's QR hangs in the ring, still for one payment and at most 60 seconds.
+  **Your QR** takes the owner to **Owner ABA QR settings**.
+- Kept below the ring: suggested payments, how each balance adds up, **Record
+  another payment** (other people, dates, notes), history and corrections.
+- `pay-owner-qr.jsx` is no longer used and can be removed.
+
+Checks: `live-settle.spec.js` runs the real section, server part included,
+against a stand-in inside the page. It passes in Chromium, WebKit and iPhone emulation. 500 unit tests, lint and a
+production build pass. The hosted `phase-3.spec.js` and
+`mobile-accessibility.spec.js` were updated for the new screen but **not run**:
+they write to the hosted project. No real-phone or screen-reader check yet.
+
 ## Screen 2's 404 — Dec 29
 
 `missing-bill.jsx`, shown by `src/app/screen2/not-found.jsx`: **Mended with gold**,

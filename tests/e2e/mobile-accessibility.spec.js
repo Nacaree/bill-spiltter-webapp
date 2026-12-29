@@ -165,7 +165,7 @@ test("bill, expense, settlement and receipt controls remain accessible on small 
       .getByRole("option", { name: "Exact amounts", exact: true })
       .click();
     await page.getByText("Owner ABA QR settings", { exact: true }).click();
-    await page.getByText("Record this payment", { exact: true }).click();
+    await page.getByText("Record another payment", { exact: true }).click();
     await accessible(page);
     for (const width of [320, 375, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });

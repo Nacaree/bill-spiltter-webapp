@@ -14,14 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { localDate } from "@/lib/local-date";
 import { moneyInputValue } from "@/lib/money";
-
-function localDate() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 10);
-}
 
 export function SettlementForm({ bill, settlementId, settlement, transfer }) {
   const router = useRouter();

@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { useDirectImageUpload } from "@/components/use-direct-image-upload";
 import { formatMoney } from "@/lib/money";
 
+/** So the Settle screen can bring the owner here. */
+export const OWNER_QR_SETTINGS_ID = "owner-qr-settings";
+
 function MethodIdentity({ method, shareToken }) {
   return (
     <>
@@ -46,7 +49,10 @@ export function OwnerQrSettings({ method, shareToken, currency }) {
   }, [router, saved, removed]);
   const draft = upload.result?.preview;
   return (
-    <details className="rounded-control border-line bg-canvas mt-6 border p-5">
+    <details
+      id={OWNER_QR_SETTINGS_ID}
+      className="rounded-control border-line bg-canvas mt-6 border p-5"
+    >
       <summary className="text-foreground cursor-pointer font-semibold">
         Owner ABA QR settings
       </summary>

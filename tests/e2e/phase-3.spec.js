@@ -78,26 +78,16 @@ test("create bill → join → expense → owner QR → settle → correct → r
     await guest.reload();
     const balances = guest.locator("#balances");
     await expect(balances.getByText("Test Guest → Test Owner")).toBeVisible();
-    await balances.getByRole("button", { name: "Pay with ABA QR" }).click();
+    await balances
+      .getByRole("button", { name: "Show Test Owner’s QR" })
+      .click();
     await expect(
       balances.getByRole("img", { name: "Payment QR for Test Owner" }),
     ).toBeVisible();
     await expect(balances.getByText("No payments recorded yet.")).toBeVisible();
-    await balances.getByText("Record this payment", { exact: true }).click();
-    const payment = balances
-      .locator("form")
-      .filter({
-        has: guest.getByRole("button", { name: "Record payment", exact: true }),
-      })
-      .first();
-    await payment
-      .getByLabel("I confirm this payment already happened outside the app.")
-      .check();
-    await payment
-      .getByRole("button", { name: "Record payment", exact: true })
-      .click();
+    await balances.getByRole("button", { name: "I’ve paid $5.00" }).click();
     await expect(
-      balances.getByText("All settled! Everyone’s balance is zero."),
+      balances.getByRole("heading", { name: "Everyone’s even." }),
     ).toBeVisible();
     await expect(
       balances.getByText("Test Guest paid Test Owner $5.00"),
@@ -114,14 +104,14 @@ test("create bill → join → expense → owner QR → settle → correct → r
       .getByRole("button", { name: "Save payment changes" })
       .click();
     await expect(
-      balances.getByText("Owes $3.00", { exact: true }),
+      balances.getByText("owe $3.00", { exact: true }),
     ).toBeVisible();
     guest.once("dialog", (dialog) => dialog.accept());
     await balances
       .getByRole("button", { name: "Remove payment record" })
       .click();
     await expect(
-      balances.getByText("Owes $5.00", { exact: true }),
+      balances.getByText("owe $5.00", { exact: true }),
     ).toBeVisible();
   } finally {
     await guestContext.close();

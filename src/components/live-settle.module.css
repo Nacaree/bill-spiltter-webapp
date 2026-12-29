@@ -1,0 +1,76 @@
+/* The same room at dusk as Screen 2, set into the daylight of the bill page. */
+.room {
+  --room-top: #1b1b45;
+  --room: #0f102b;
+  --room-floor: #0a0a20;
+  --screen-gutter: 20px;
+  container-type: inline-size;
+  position: relative;
+  overflow: clip;
+  border-radius: var(--ds-card-radius);
+  color: #f6effb;
+  background: linear-gradient(
+    180deg,
+    var(--room-top),
+    var(--room) 70%,
+    var(--room-floor)
+  );
+}
+.heading {
+  padding: 24px var(--screen-gutter) 0;
+  font-size: 28px;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+.heading:focus {
+  outline: none;
+}
+.problem {
+  padding: 0 var(--screen-gutter) 24px;
+  color: #ffb3a7;
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* At the top of the window, clear of the next payment’s button. */
+.notice {
+  position: fixed;
+  z-index: 30;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  width: min(calc(100% - 32px), 440px);
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  border: 1px solid #ded1e7;
+  border-radius: 18px;
+  padding: 14px 17px;
+  color: #78558b;
+  background: #fff;
+  box-shadow: 0 12px 35px #38224333;
+  font-size: 13px;
+}
+.notice:focus {
+  outline: none;
+}
+.notice > span {
+  color: #4b6751;
+  font-size: 18px;
+}
+.notice button {
+  min-height: 44px;
+  margin: -6px -8px -6px auto;
+  border: 0;
+  border-radius: 18px;
+  padding: 8px 14px;
+  color: var(--ds-brand);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+@container (min-width: 720px) {
+  .heading {
+    padding: 32px 32px 0;
+    font-size: 34px;
+  }
+}
