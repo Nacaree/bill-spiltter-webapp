@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { MobileBill } from "./mobile-bill";
 import styles from "./comparison.module.css";
 
@@ -19,6 +20,7 @@ export default async function ScreenTwoPage({ searchParams }) {
         embedded={embedded === "1"}
       />
     );
+  if (preview) notFound();
 
   return (
     <div className={styles.comparison}>

@@ -1,0 +1,156 @@
+/* The same phone-wide page as the bill itself. */
+.page {
+  --screen-gutter: var(--ds-panel-padding);
+  min-height: 100dvh;
+  padding: 24px 16px;
+  color: var(--ds-text);
+  background:
+    radial-gradient(ellipse at 50% 0, #e9dff2, transparent 70%), #eeebf2;
+}
+.app {
+  width: min(100%, 560px);
+  min-height: calc(100dvh - 48px);
+  margin: 0 auto;
+  overflow: clip;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-card-radius);
+  background: var(--ds-canvas);
+  box-shadow: 0 24px 90px #37224514;
+}
+.header {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  gap: 9px;
+  padding: 12px var(--screen-gutter);
+  font-size: 16px;
+  font-weight: var(--ds-weight-heading);
+  letter-spacing: -0.035em;
+}
+
+/* The balance card from Overview, with a plate on it. */
+.art {
+  position: relative;
+  margin: 8px var(--screen-gutter) 0;
+  overflow: clip;
+  border-radius: var(--ds-card-radius);
+  background:
+    radial-gradient(ellipse 46% 60% at 82% 24%, #4a78e88c, transparent 74%),
+    radial-gradient(
+      ellipse at 105% 0,
+      color-mix(in srgb, var(--ds-brand) 60%, #dba0ff),
+      transparent 65%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ds-brand) 86%, black),
+      color-mix(in srgb, var(--ds-brand) 88%, white)
+    );
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--ds-brand) 13%, transparent);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.arcs {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.09;
+}
+.shadow {
+  fill: #1c0833;
+  fill-opacity: 0.32;
+}
+.china [data-line] {
+  fill: none;
+  stroke: var(--ds-brand);
+  stroke-width: 2.4;
+}
+.china [data-line="well"] {
+  stroke: #d3bdea;
+  stroke-width: 1.4;
+}
+.china text {
+  fill: var(--ds-brand);
+  font-size: 78px;
+  font-weight: var(--ds-weight-heading);
+  letter-spacing: -0.05em;
+  text-anchor: middle;
+}
+.gold,
+.glint {
+  fill: none;
+  stroke: #d1a55c;
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+.glint {
+  stroke: #fff3da;
+  stroke-width: 2;
+}
+.reach {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.reach:active {
+  cursor: grabbing;
+}
+.art .reach:focus-visible {
+  outline: 3px solid #dcbf92;
+  outline-offset: -6px;
+}
+
+.words {
+  padding: 32px var(--screen-gutter) calc(32px + env(safe-area-inset-bottom));
+}
+.words h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.app .help {
+  max-width: 38ch;
+  margin: 10px 0 24px;
+  color: var(--ds-muted);
+  font-size: 16px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.action {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .page {
+    --screen-gutter: 16px;
+    padding: 0;
+    background: var(--ds-canvas);
+  }
+  .app {
+    width: 100%;
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+@media (max-width: 370px) {
+  .words h1 {
+    font-size: 29px;
+  }
+}
+@media (forced-colors: active) {
+  .art {
+    forced-color-adjust: none;
+  }
+}

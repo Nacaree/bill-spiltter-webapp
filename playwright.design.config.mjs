@@ -14,6 +14,7 @@ const productionControls = [
   "screen2-receipt.spec.js",
   "screen2-headers.spec.js",
   "screen2-entry.spec.js",
+  "screen2-not-found.spec.js",
   "activity-time.spec.js",
   "date-picker.spec.js",
   "design-rollout.spec.js",

@@ -8,6 +8,19 @@ Check out/pull `main` and run `npm ci` when moving to another computer.
 The user wants migration SQL saved in `supabase/migrations/` and will apply
 hosted migrations themselves. Tell them when a new migration is required.
 
+## Screen 2's 404 — Dec 29
+
+`missing-bill.jsx`, shown by `src/app/screen2/not-found.jsx`: **Mended with gold**,
+chosen from 22 designs. A porcelain plate with 404 on it, on the balance card's violet, breaks along gold seams and mends itself
+(`mended-plate.jsx`, `mended-plate-physics.js`). It breaks by itself up to four
+times or until touched; tap to break it, drag to pull a shard away. Still with
+reduced motion. Shown for unknown paths under `/screen2` and unknown `?preview=`
+values. The real bill page keeps its plain 404 for now. The user wants one
+button, **Start a new bill**, and no "Page not found" text on it.
+
+`screen2-not-found.spec.js` covers it in Chromium, WebKit and iPhone emulation.
+No real-phone or screen-reader check yet.
+
 ## Items first in Screen 2 — Dec 28
 
 Screen 2's receipt review is now Items first, on `feat/screen2-receipt-review`.

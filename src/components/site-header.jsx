@@ -6,7 +6,10 @@ import { usePathname } from "next/navigation";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  if (["/design-system", "/screens", "/screen2"].includes(pathname))
+  if (
+    ["/design-system", "/screens"].includes(pathname) ||
+    /^\/screen2(\/|$)/.test(pathname)
+  )
     return null;
 
   return (
